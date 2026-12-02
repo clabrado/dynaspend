@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.dt-app/
+coverage/
+.env
+.env.*
+*.log
+.DS_Store
+.npmrc
+*.pem
+*.key
+*token*.json
+
+# Local-only notes, fhv demo records, and research extracts — not for the shared repo
+BRIEF.md
+ADDENDUM.md
+REPORT.md
+VERIFY.md
+research/
+scripts/seed-cost-allocation/records/
+scripts/seed-cost-allocation/examples/fhv-demo.json
+app.config.local.envurl

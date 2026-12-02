@@ -1,0 +1,76 @@
+// The chargeback ledger: an internal invoice. One row per cost center / product / cluster / host / tag value, with the
+// allocation source of each row, plus the shared platform pool and the unallocated line.
+import React, { useMemo } from "react";
+import type { LedgerRow } from "../data/allocation";
+import { isUnallocatedKey } from "../data/allocation";
+import { fmtMoney, fmtPct } from "../data/format";
+import { Segmented, Switch } from "../ui/Toggle";
+import { SortableTable, type Column } from "../ui/SortableTable";
+import { ShareBar } from "../ui/charts";
+import type { Ctx } from "./types";
+
+type Line = LedgerRow & { pool?: boolean };
+
+export function Ledger({ ctx }: { ctx: Ctx }) {
+  const { view, settings, dimensionId } = ctx;
+  const cur = settings.currency;
+  const dims = view.dimensions;
+  const kindOf = (id: string) => (id.startsWith("tag:") ? "tag" : id);
+  const kindChoices = dims.filter((d, i) => !d.id.startsWith("tag:") || dims.findIndex((x) => x.id.startsWith("tag:")) === i)
+    .map((d) => (d.id.startsWith("tag:") ? { id: "tag", label: "Tag" } : { id: d.id, label: d.label }));
+  const tagChoices = dims.filter((d) => d.id.startsWith("tag:")).map((d) => ({ id: d.id, label: d.label.replace("Tag: ", "") }));
+  const kind = kindOf(dimensionId);
+  const ledger = view.ledger;
+  const lines = useMemo<Line[]>(() => {
+    const pool: Line[] = !ctx.split && ledger.shared > 0
+      ? [{ key: "\u0000pool", label: "Shared platform", source: "Unassigned", cost: ledger.shared, sharedShare: 0, total: ledger.shared, byCapability: ledger.sharedByCapability, hostIds: [], hints: [], pool: true }] : [];
+    return [...ledger.rows, ...pool];
+  }, [ledger, ctx.split]);
+  const total = ledger.total;
+
+  const cols: Column<Line>[] = [
+    { key: "name", label: "Charge to", sort: (r) => r.label, render: (r) => <span className={r.pool ? "cb-pool" : isUnallocatedKey(r.key) ? "cb-unalloc" : undefined}>{r.label}</span>, width: "26%" },
+    { key: "source", label: "Allocation source", sort: (r) => (r.pool ? "Shared" : r.source), render: (r) => (
+      <span className="cb-src" data-src={r.pool ? "Shared" : r.source}>{r.pool ? "Shared pool" : r.source}{r.rule ? <small title={r.rule}>{r.rule}</small> : null}</span>), width: "22%" },
+    { key: "direct", label: "Direct", sort: (r) => r.cost, align: "right", render: (r) => fmtMoney(r.cost, cur) },
+    ...(ctx.split ? [{ key: "shared", label: "+ Shared", sort: (r: Line) => r.sharedShare, align: "right" as const, render: (r: Line) => fmtMoney(r.sharedShare, cur) }] : []),
+    { key: "total", label: "Total", sort: (r) => r.total, align: "right", render: (r) => <strong>{fmtMoney(r.total, cur)}</strong> },
+    { key: "share", label: "Share", sort: (r) => (total > 0 ? r.total / total : 0), align: "right", render: (r) => <span className="cb-sharecell"><ShareBar share={total > 0 ? r.total / total : 0} />{fmtPct(total > 0 ? r.total / total : 0)}</span> },
+    { key: "hosts", label: "Hosts", sort: (r) => r.hostIds.length, align: "right", render: (r) => (r.hostIds.length ? r.hostIds.length : "") },
+  ];
+  const hints = [...new Set(lines.flatMap((l) => l.hints))];
+  const open = view.dimension.used.dim.kind === "host" ? (r: Line) => { if (!r.pool && !isUnallocatedKey(r.key)) ctx.select({ kind: "host", id: r.key }); } : undefined;
+
+  return (
+    <section className="cb-ledger" aria-label="Chargeback ledger" data-testid="ledger">
+      <div className="cb-ledger-head">
+        <h2>Chargeback ledger</h2>
+        <span className="cb-tag" title="Rates are the public Dynatrace list price, not a contract. Edit them in Settings.">List-price estimate</span>
+      </div>
+      <div className="cb-ledger-controls">
+        <Segmented label="Charge back by" choices={kindChoices} value={kind} onChange={(k) => ctx.setDimensionId(k === "tag" ? tagChoices[0].id : k)} testId="dim" />
+        {kind === "tag" && <Segmented label="Tag" choices={tagChoices} value={dimensionId} onChange={ctx.setDimensionId} testId="tag" />}
+        <Switch label="Split the shared pool in proportion to direct spend" checked={ctx.split} onChange={ctx.setSplit} testId="split" />
+      </div>
+      {view.dimension.fellBack && <p className="cb-fallback" data-testid="ledger-fallback">{view.dimension.reason}</p>}
+      {ledger.empty && !view.dimension.fellBack && (
+        <p className="cb-empty" data-testid="ledger-empty">
+          {view.dimension.used.dim.kind === "hostgroup" ? "No host has a host group set, so there is nothing to charge back by host group. Set a host group on the OneAgent to use this view." : "No value is set for this dimension on any host that was billed in this window."}
+          {ledger.unallocated > 0 ? ` The ${fmtMoney(ledger.unallocated, cur)} on hosts is shown as Unassigned or Not allow-listed.` : ""}
+        </p>
+      )}
+      <SortableTable caption="Chargeback ledger" rows={lines} columns={cols} rowKey={(r) => r.key} initialSort={{ key: "total", dir: "desc" }} onRowOpen={open} selectedKey={ctx.target?.kind === "host" ? ctx.target.id : null} testId="ledger-table" emptyText="No billed usage in this window." />
+      <div className="cb-ledger-total" data-testid="ledger-total">
+        <span>Allocated {fmtMoney(ledger.allocated, cur)}</span>
+        <span>Not allow-listed {fmtMoney(ledger.notAllowlisted, cur)}</span>
+        <span>Unassigned {fmtMoney(ledger.unassigned, cur)}</span>
+        <span>Shared platform {fmtMoney(ledger.shared, cur)}{ctx.split ? " (split above)" : ""}</span>
+        <strong>Total {fmtMoney(total, cur)}</strong>
+      </div>
+      {hints.length > 0 && <ul className="cb-hints" data-testid="ledger-hints">{hints.map((h) => <li key={h}>{h}</li>)}</ul>}
+      <p className="cb-muted cb-note">Shared platform holds spend with no host: queries, events, RUM, log ingest and retention, metrics and traces ingest.
+        {ctx.rules.length ? ` ${ctx.rules.length} ingest enrichment rule${ctx.rules.length === 1 ? "" : "s"} read live; a row names the rule that sets its value.` : ""}
+        {ledger.unpricedTypes.length ? ` No rate for: ${ledger.unpricedTypes.join(", ")} (native units only).` : ""}</p>
+    </section>
+  );
+}

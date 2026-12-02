@@ -1,0 +1,24 @@
+import type { HostInfo } from "../data/allocation";
+import type { PeriodRaw } from "../data/load";
+import type { PeriodWindow } from "../data/period";
+import type { Settings } from "../data/settings";
+import type { EnrichmentRule } from "../data/rules";
+import type { View } from "../data/view";
+
+export type Target = { kind: "host" | "app"; id: string };
+
+export interface Ctx {
+  view: View;
+  win: PeriodWindow;
+  settings: Settings;
+  hosts: ReadonlyMap<string, HostInfo>;
+  clusterIds: ReadonlyMap<string, string>;
+  rules: readonly EnrichmentRule[];
+  period: PeriodRaw;
+  dimensionId: string;
+  setDimensionId: (id: string) => void;
+  split: boolean;
+  setSplit: (v: boolean) => void;
+  target: Target | null;
+  select: (t: Target | null) => void;
+}

@@ -1,0 +1,22 @@
+{
+ "_comment": "Template: map host groups / host names / K8s clusters or namespaces to cost centers and products. Values must also be on the Account Management allow lists.",
+ "rules": [
+  {
+   "type": "CUSTOM",
+   "target": "dt.cost.costcenter",
+   "valueSource": "team-a-cc1001",
+   "condition": "matchesValue(dt.host_group.id, \"team-a-*\")"
+  },
+  {
+   "type": "CUSTOM",
+   "target": "dt.cost.product",
+   "valueSource": "checkout",
+   "condition": "matchesValue(k8s.namespace.name, \"checkout\")"
+  },
+  {
+   "type": "HOST_PROCESS_PROPERTY",
+   "target": "dt.cost.costcenter",
+   "valueSource": "dt.host_group.id"
+  }
+ ]
+}

@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+// Whole-app tests with the Grail runner, the settings API and the state client replaced by fakes.
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { Row } from "../data/model";
+import { defaultSettings, makeStore, type StateApi } from "../data/settings";
+
+type Answer = (d: string) => Row[] | Error;
+const h = vi.hoisted((): { answer: Answer; store: unknown } => ({ answer: () => [], store: null }));
+vi.mock("../data/runner", () => ({ runDql: (d: string) => { const r = h.answer(d); return r instanceof Error ? Promise.reject(r) : Promise.resolve(r); }, clearQueryCache: () => undefined }));
+vi.mock("../data/settingsApi", () => ({ loadEnrichmentRules: () => Promise.resolve([]) }));
+vi.mock("../data/stateClient", () => ({ get settingsStore() { return h.store; } }));
+
+const { App } = await import("../App");
+
+const HOST = "HOST-AAAAAAAAAAAAAAAA";
+function billing(d: string, o: { hosts?: Row[]; cc?: string } = {}): Row[] | Error {
+  if (d.startsWith("fetch dt.system.events, from: now()")) return [{ "event.type": "Full-Stack Monitoring", first_event: "2026-10-04T19:45:00Z", last_event: "2026-12-02T20:00:00Z" }];
+  if (d.startsWith("smartscapeNodes HOST")) return o.hosts ?? [{ id: HOST, name: "alpha", "dt.cost.costcenter": "team-x", "dt.cost.product": "prod-y" }];
+  if (d.startsWith("smartscapeNodes K8S")) return [];
+  if (d.includes("by: {event.type, host, app, dtapp, cc, product}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", cc: o.cc ?? "not-allowlisted", product: "not-allowlisted", usage: 10000 }];
+  if (d.includes("by: {event.type, day}")) return [{ "event.type": "Full-Stack Monitoring", day: "2026-12-01T00:00:00Z", usage: 10000 }];
+  if (d.includes("summarize usage = sum(toDouble(usage)), events")) return [{ "event.type": "Full-Stack Monitoring", usage: 10000 }];
+  return [];
+}
+const memState = (initial: string | null = null): StateApi & { saved: string | null } => { const s = { saved: initial, get: () => Promise.resolve(s.saved), set: (_k: string, v: string) => { s.saved = v; return Promise.resolve(); } }; return s; };
+
+beforeEach(() => { window.history.pushState({}, "", "/?intro=0"); localStorage.clear(); });
+afterEach(cleanup);
+
+describe("App", () => {
+  it("first run: shows the in-place setup with EXAMPLE values, and 'use example' saves and dismisses it", async () => {
+    const st = memState();
+    h.store = makeStore(st, null);
+    h.answer = (d) => billing(d);
+    render(<App />);
+    const setup = await screen.findByTestId("setup");
+    expect(setup.textContent).toMatch(/EXAMPLE/);
+    expect(setup.closest("dialog")).toBeNull();
+    fireEvent.click(screen.getByTestId("setup-example"));
+    await waitFor(() => expect(screen.queryByTestId("setup")).toBeNull());
+    expect(JSON.parse(st.saved!)).toMatchObject({ example: true, setupDone: true });
+    expect(await screen.findByTestId("example-tag")).toBeTruthy();
+  });
+  it("first run: saving real values clears the EXAMPLE label", async () => {
+    const st = memState();
+    h.store = makeStore(st, null);
+    h.answer = (d) => billing(d);
+    render(<App />);
+    await screen.findByTestId("setup");
+    fireEvent.change(screen.getByLabelText("Commit amount"), { target: { value: "12345" } });
+    fireEvent.click(screen.getByTestId("setup-save"));
+    await waitFor(() => expect(screen.queryByTestId("setup")).toBeNull());
+    expect(JSON.parse(st.saved!)).toMatchObject({ commitAmount: 12345, example: false, setupDone: true });
+    await screen.findByTestId("meter");
+    expect(screen.queryByTestId("example-tag")).toBeNull();
+  });
+  it("does not prompt again once settings are saved", async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = (d) => billing(d);
+    render(<App />);
+    await screen.findByTestId("ledger");
+    expect(screen.queryByTestId("setup")).toBeNull();
+  });
+  it("discovers the tenant and shows the allow-list banner with the exact entity values", async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = (d) => billing(d);
+    render(<App />);
+    const banner = await screen.findByTestId("allowlist-banner");
+    expect(banner.textContent).toContain("not-allowlisted");
+    expect(screen.getByTestId("allowlist-json").textContent).toContain("team-x");
+    expect(screen.getByTestId("allowlist-json").textContent).toContain("prod-y");
+    expect(screen.getByTestId("discovery").textContent).toMatch(/Discovered 1 billing event types, 1 hosts/);
+    const rows = await screen.findAllByTestId("ledger-table-row");
+    expect(rows[0].textContent).toContain("team-x");
+    expect(rows[0].textContent).toContain("Entity (pending allow list)");
+  });
+  it("no cost centers anywhere: the ledger falls back and says which dimension and why", async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = (d) => billing(d, { cc: "", hosts: [{ id: HOST, name: "alpha", "host.group.name": "grp-1" }] });
+    render(<App />);
+    const note = await screen.findByTestId("ledger-fallback");
+    expect(note.textContent).toMatch(/host group/);
+    expect((await screen.findAllByTestId("ledger-table-row"))[0].textContent).toContain("grp-1");
+  });
+  it("403 on billing events: names the scopes instead of breaking", async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = (d) => (d.includes("BILLING_USAGE_EVENT") ? Object.assign(new Error("Forbidden"), { status: 403 }) : []);
+    render(<App />);
+    const err = await screen.findByTestId("load-error");
+    expect(err.textContent).toContain("storage:system:read");
+    expect(err.textContent).toMatch(/Permission missing/);
+  });
+  it("403 on Smartscape only: the app still loads and warns, naming the scope", async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = (d) => (d.startsWith("smartscape") ? Object.assign(new Error("Forbidden"), { status: 403 }) : billing(d));
+    render(<App />);
+    const w = await screen.findByTestId("landscape-warning");
+    expect(w.textContent).toContain("storage:smartscape:read");
+    await screen.findByTestId("ledger");
+  });
+  it("a tenant with no billing events gets an explanation, not an empty page", async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = () => [];
+    render(<App />);
+    expect((await screen.findByTestId("no-billing")).textContent).toContain("No billing usage events");
+  });
+  it("changing the period re-runs the queries, and an empty capability shows an empty state", async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    const seen: string[] = [];
+    h.answer = (d) => { seen.push(d); return billing(d); };
+    render(<App />);
+    await screen.findByTestId("ledger");
+    const before = seen.filter((q) => q.includes("by: {event.type, host, app")).length;
+    fireEvent.click(screen.getByTestId("period-1d"));
+    await waitFor(() => expect(seen.filter((q) => q.includes("by: {event.type, host, app")).length).toBe(before + 1));
+    expect(await screen.findByTestId("queryapp-table")).toBeTruthy();
+    expect(screen.getByText("No query usage in this window.")).toBeTruthy();
+  });
+});

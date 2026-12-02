@@ -1,0 +1,169 @@
+// DynaSpend. Flow: intro (start, odometer, ALLOCATED stamp) over a page that is already loading its data.
+// ?intro=0 opens the app directly; prefers-reduced-motion skips the intro.
+import React, { useCallback, useMemo, useState } from "react";
+import { installFonts } from "./brand/fonts";
+import { BrandLogo } from "./brand/BrandLogo";
+import { loadLandscape, loadPeriod, loadTotals } from "./data/load";
+import { DEFAULT_PERIOD, PERIODS, periodWindow } from "./data/period";
+import { clearQueryCache, runDql } from "./data/runner";
+import { loadEnrichmentRules } from "./data/settingsApi";
+import { settingsStore } from "./data/stateClient";
+import type { Settings } from "./data/settings";
+import { useLoad } from "./data/useLoad";
+import { buildView, termWindow } from "./data/view";
+import { fmtDate, fmtDateTime, fmtInt } from "./data/format";
+import { NEED_SCOPES } from "./data/errors";
+import { Intro } from "./intro/Intro";
+import { getMuted } from "./sound/mute";
+import { Synth } from "./sound/synth";
+import { CommitMeter } from "./ui/CommitMeter";
+import { Segmented } from "./ui/Toggle";
+import { CapabilityPanel } from "./pages/CapabilityPanel";
+import { DrillIn } from "./pages/DrillIn";
+import { Entities } from "./pages/Entities";
+import { Ledger } from "./pages/Ledger";
+import { Recommendations } from "./pages/Recommendations";
+import { SettingsPage } from "./pages/SettingsPage";
+import { Setup } from "./pages/Setup";
+import { AllowlistBanner } from "./pages/AllowlistBanner";
+import type { Ctx, Target } from "./pages/types";
+import "./styles/app.css";
+
+installFonts();
+
+type Tab = "overview" | "entities" | "settings";
+const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Overview" }, { id: "entities", label: "Entities" }, { id: "settings", label: "Settings" }];
+const synth = new Synth();
+
+const introDisabled = (): boolean => { try { return new URLSearchParams(window.location.search).get("intro") === "0"; } catch { return false; } };
+
+export function App() {
+  const [now, setNow] = useState(() => new Date());
+  const [gen, setGen] = useState(0);
+  const [periodId, setPeriodId] = useState(DEFAULT_PERIOD);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [introOpen, setIntroOpen] = useState(true);
+  const [introRun, setIntroRun] = useState(0);
+  const [muted, setMutedState] = useState(getMuted);
+  const [dimensionId, setDimensionId] = useState("costcenter");
+  const [split, setSplit] = useState(false);
+  const [target, select] = useState<Target | null>(null);
+  const [saved, setSaved] = useState<{ settings: Settings; where: string } | null>(null);
+  const [setupSkipped, setSetupSkipped] = useState(false);
+
+  const settingsLoad = useLoad("settings", () => settingsStore.load());
+  const settingsNow = saved ?? (settingsLoad.status === "ready" ? settingsLoad.data : null);
+  const settings = settingsNow?.settings ?? null;
+
+  const landscape = useLoad(`landscape:${gen}`, () => loadLandscape(runDql));
+  const rulesLoad = useLoad(`rules:${gen}`, loadEnrichmentRules);
+  const land = landscape.status === "ready" ? landscape.data : null;
+  const earliest = useMemo(() => (land?.discovery.firstEvent ? new Date(land.discovery.firstEvent) : null), [land]);
+
+  const win = useMemo(() => (land ? periodWindow(periodId, now, earliest) : null), [land, periodId, now, earliest]);
+  const period = useLoad(win && !win.empty ? `period:${win.from}|${win.to}` : null, () => loadPeriod(runDql, win!));
+  const weekWin = useMemo(() => (land ? periodWindow("1w", now, earliest) : null), [land, now, earliest]);
+  const week = useLoad(weekWin && !weekWin.empty ? `week:${weekWin.from}|${weekWin.to}` : null, () => loadTotals(runDql, weekWin!));
+  const tw = useMemo(() => (land && settings ? termWindow(settings.termStart, now, earliest) : null), [land, settings, now, earliest]);
+  const term = useLoad(tw ? `term:${tw.from}|${tw.to}` : null, () => loadTotals(runDql, tw!));
+
+  const rules = rulesLoad.status === "ready" ? rulesLoad.data : [];
+  const view = useMemo(() => {
+    if (!land || !win || !settings || period.status !== "ready") return null;
+    return buildView({
+      win, period: period.data, hosts: land.hosts, k8sClusters: land.k8sClusters, rules, settings, dimensionId, proportionalShared: split,
+      week: week.status === "ready" ? week.data : null, weekDays: weekWin?.days ?? 0, term: term.status === "ready" ? term.data : null,
+      dataStart: land.discovery.firstEvent, now,
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [land, win, settings, period, week, term, rulesLoad, dimensionId, split, weekWin, now]);
+
+  // First run: nothing saved yet (and the user has not answered the setup step in this session).
+  const firstRun = settingsLoad.status === "ready" && settingsLoad.data.where === "defaults" && !saved && !setupSkipped;
+  const exampleSave = useCallback(() => {
+    if (!settings) return;
+    setSetupSkipped(true);
+    const ex = { ...settings, example: true, setupDone: true };
+    settingsStore.save(ex).then((where) => setSaved({ settings: ex, where }), () => { /* not saved: the prompt stays closed for this session */ });
+  }, [settings]);
+  const refresh = useCallback(() => { clearQueryCache(); select(null); setNow(new Date()); setGen((g) => g + 1); }, []);
+  const saveSettings = useCallback(async (s: Settings) => {
+    const where = await settingsStore.save(s);
+    setSaved({ settings: s, where });
+    return where;
+  }, []);
+  const setMuted = useCallback((m: boolean) => { synth.setMuted(m); setMutedState(m); }, []);
+
+  const ctx: Ctx | null = view && land && win && settings && period.status === "ready" ? {
+    view, win, settings, hosts: land.hosts, clusterIds: land.clusterIds, rules, period: period.data,
+    dimensionId, setDimensionId, split, setSplit, target, select,
+  } : null;
+
+  const loadError = landscape.status === "error" ? landscape.error : period.status === "error" ? period.error : null;
+  const noBilling = land !== null && land.discovery.eventTypes.length === 0;
+  const permissionFailure = loadError !== null && /Missing permission/.test(loadError);
+  const periodLabel = (PERIODS.find((p) => p.id === periodId) ?? PERIODS[2]).label;
+
+  return (
+    <div className="cb-app">
+      {introOpen && (
+        <Intro key={introRun} total={view ? view.total : null} currency={settings?.currency ?? "USD"} periodLabel={periodLabel}
+          error={loadError} synth={synth} disabled={introRun === 0 && introDisabled()} muted={muted} onMute={setMuted} onDone={() => setIntroOpen(false)} />
+      )}
+      <header className="cb-header">
+        <div className="cb-brand">
+          <BrandLogo height={22} />
+          <h1>DynaSpend</h1>
+        </div>
+        <Segmented label="Period" choices={PERIODS.map((p) => ({ id: p.id, label: p.label }))} value={periodId} onChange={(v) => { setPeriodId(v); select(null); }} testId="period" />
+        <div className="cb-header-tools">
+          <button type="button" className="cb-btn" onClick={refresh} data-testid="refresh">Refresh</button>
+          <button type="button" className="cb-btn" aria-pressed={muted} onClick={() => setMuted(!muted)} data-testid="mute">{muted ? "Sound off" : "Sound on"}</button>
+          <button type="button" className="cb-btn" onClick={() => { setIntroRun((r) => r + 1); setIntroOpen(true); }} data-testid="replay">Replay intro</button>
+        </div>
+      </header>
+      <div className="cb-discovery" data-testid="discovery" aria-live="polite">
+        {land && win ? (
+          <>
+            <span>Discovered {land.discovery.eventTypes.length} billing event types, {land.hosts.size} hosts, {land.k8sClusters} K8s clusters{ctx ? `, ${ctx.view.appCosts.length} RUM apps` : ""}. Data since {land.discovery.firstEvent ? fmtDate(land.discovery.firstEvent) : "n/a"}.</span>
+            <span>Window {fmtDateTime(win.from)} to {fmtDateTime(win.to)}, {win.days.toFixed(win.days < 10 ? 1 : 0)} days{period.status === "ready" ? `, ${period.data.windows} ingest window${period.data.windows === 1 ? "" : "s"} of 14 days or less` : ""}. Billing events arrive up to about 80 minutes late; Metrics up to 4 hours.</span>
+            {win.clamped && <span className="cb-clamp" data-testid="clamp">Starts at the first billing event on this tenant ({fmtDate(win.from)}). You asked for {win.period.label}, which begins {fmtDate(win.requestedFrom)}.</span>}
+          </>
+        ) : <span>{landscape.status === "error" ? "Discovery failed." : "Discovering what this tenant bills…"}</span>}
+      </div>
+      <nav className="cb-tabs" role="tablist" aria-label="Pages">
+        {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : undefined} onClick={() => setTab(t.id)} data-testid={`tab-${t.id}`}>{t.label}</button>)}
+      </nav>
+      <main className="cb-main">
+        {firstRun && settings && <Setup initial={settings} onSave={saveSettings} onUseExample={exampleSave} />}
+        {loadError && (
+          <section className="cb-access" role="alert" data-testid="load-error">
+            <h2>{permissionFailure ? "Permission missing" : "Could not load billing data"}</h2>
+            <p>{loadError}</p>
+            {permissionFailure && <p className="cb-muted">Billing usage events are read with the scopes {NEED_SCOPES.billing.join(" and ")}. Deploy the app with the scopes in app.config.json, and make sure your user has an IAM policy that lets it read billing usage events.</p>}
+          </section>
+        )}
+        {noBilling && !loadError && <section className="cb-access" role="status" data-testid="no-billing"><h2>No billing usage events found</h2><p>This environment returned no BILLING_USAGE_EVENT records in the last year. Either it is not on a Dynatrace Platform Subscription, or your user is not allowed to read them (scope {NEED_SCOPES.billing[0]} plus an IAM policy for billing events).</p></section>}
+        {land?.warnings.map((w) => <p key={w} className="cb-warn" role="status" data-testid="landscape-warning">{w}</p>)}
+        {ctx?.view.warnings.map((w) => <p key={w} className="cb-warn" role="status">{w} It is left out of the totals, not counted as zero.</p>)}
+        {tab === "settings" ? (
+          settings && settingsNow ? <SettingsPage key={JSON.stringify(settings)} settings={settings} where={settingsNow.where} onSave={saveSettings} /> : <p className="cb-muted">Loading settings…</p>
+        ) : !ctx && !loadError ? (
+          <p className="cb-muted" data-testid="loading">Planning and running queries for {periodLabel}…</p>
+        ) : ctx && (
+          <>
+            {tab === "overview" && <AllowlistBanner need={ctx.view.allowlist} currency={ctx.settings.currency} />}
+            {tab === "overview" && <CommitMeter forecast={ctx.view.forecast} settings={ctx.settings} loading={term.status === "loading"} onSettings={() => setTab("settings")} />}
+            {tab === "overview" ? (
+              <div className="cb-split">
+                <Ledger ctx={ctx} />
+                <div className="cb-right">{ctx.target ? <DrillIn ctx={ctx} /> : <><CapabilityPanel ctx={ctx} /><Recommendations items={ctx.view.recommendations} /></>}</div>
+              </div>
+            ) : <Entities ctx={ctx} />}
+            <p className="cb-foot">Dollar amounts are list-price estimates from the public Dynatrace rate card, not your contract and not an invoice. Usage in native units is measured from billing usage events. Total {fmtInt(ctx.view.capabilities.length)} capabilities in this window.</p>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "./.dt-app/app.config.schema.json",
+  "app": {
+    "name": "DynaSpend",
+    "version": "1.0.0",
+    "description": "DPS spend by capability, cost center and entity, with commit forecast",
+    "id": "my.dynaspend",
+    "scopes": [
+      {
+        "name": "storage:system:read",
+        "comment": "dt.system.events: billing usage events (BILLING_USAGE_EVENT)"
+      },
+      {
+        "name": "storage:billing:read",
+        "comment": "Billing data read (dropped at deploy if the platform rejects the scope name)"
+      },
+      {
+        "name": "storage:buckets:read",
+        "comment": "Grail bucket access for every query"
+      },
+      {
+        "name": "storage:smartscape:read",
+        "comment": "smartscapeNodes / smartscapeEdges: hosts, processes, K8s, neighbourhood in the drill-in"
+      },
+      {
+        "name": "storage:entities:read",
+        "comment": "Entity reads behind Smartscape nodes"
+      },
+      {
+        "name": "storage:metrics:read",
+        "comment": "Included-volume metrics (dt.billing.*) for Metrics and Traces ingest deduction"
+      },
+      {
+        "name": "settings:objects:read",
+        "comment": "Read ingest enrichment rules (builtin:ingest.enrichment.config) for allocation"
+      },
+      {
+        "name": "state:app-states:read",
+        "comment": "Read the saved settings (commit, term, rates)"
+      },
+      {
+        "name": "state:app-states:write",
+        "comment": "Save the settings (commit, term, rates)"
+      }
+    ]
+  },
+  "build": {
+    "ui": {
+      "assets": [
+        {
+          "glob": "**/*",
+          "input": "ui/assets/brand",
+          "output": "brand"
+        },
+        {
+          "glob": "**/*.@(woff2|otf)",
+          "input": "ui/assets/fonts",
+          "output": "fonts"
+        }
+      ]
+    }
+  },
+  "environmentUrl": "https://YOUR_ENVIRONMENT_ID.apps.dynatrace.com"
+}
