@@ -88,6 +88,8 @@ export interface EntityRow {
   cc: string;
   product: string;
   usage: number;
+  /** UTC day bucket (YYYY-MM-DD), only on rows from the daily entity queries. */
+  day?: string;
 }
 
 export function parseEntityRows(rows: readonly Row[]): EntityRow[] {
@@ -96,7 +98,8 @@ export function parseEntityRows(rows: readonly Row[]): EntityRow[] {
     const usage = numOrUndef(r.usage);
     const type = str(r["event.type"]);
     if (usage === undefined || !type) continue;
-    out.push({ type, host: str(r.host), app: str(r.app), dtapp: str(r.dtapp), cc: str(r.cc), product: str(r.product), usage });
+    const day = str(r.day).slice(0, 10);
+    out.push({ type, host: str(r.host), app: str(r.app), dtapp: str(r.dtapp), cc: str(r.cc), product: str(r.product), usage, ...(day ? { day } : {}) });
   }
   return out;
 }

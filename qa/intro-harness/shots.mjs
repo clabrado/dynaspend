@@ -1,0 +1,36 @@
+// node qa/intro-harness/shots.mjs : plays the intro in Chromium and saves frames to qa-shots/intro-*.png.
+import { chromium } from "playwright-core";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { mkdirSync } from "node:fs";
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../..");
+const out = resolve(root, "qa-shots"); mkdirSync(out, { recursive: true });
+const url = "file://" + resolve(here, "out/index.html");
+const b = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const run = async (name, size, query, times) => {
+  const p = await b.newPage({ viewport: size });
+  const errs = []; p.on("pageerror", (e) => errs.push(String(e))); p.on("console", (m) => m.type() === "error" && errs.push(m.text()));
+  await p.goto(url + query);
+  await p.screenshot({ path: `${out}/intro-${name}-start.png` });
+  await p.click("[data-testid=intro-go]");
+  const t0 = Date.now();
+  for (const t of times) {
+    const wait = t - (Date.now() - t0); if (wait > 0) await p.waitForTimeout(wait);
+    await p.screenshot({ path: `${out}/intro-${name}-${String(t).padStart(4, "0")}.png` });
+  }
+  await p.waitForFunction(() => window.__done === true, null, { timeout: 8000 });
+  const total = Date.now() - t0;
+  console.log(name, "finished after ms:", total, "errors:", errs.length ? errs : "none");
+  await p.close();
+};
+await run("desktop", { width: 1280, height: 720 }, "", [150, 450, 800, 1900, 2200, 3100, 4100, 5100]);
+await run("phone", { width: 390, height: 780 }, "", [200, 2000, 3200, 4200]);
+// skip with Esc
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+await p.goto(url); await p.click("[data-testid=intro-go]"); await p.waitForTimeout(500); await p.keyboard.press("Escape");
+await p.waitForSelector("#app", { timeout: 2000 }); console.log("Esc skip -> app shown");
+// reduced motion
+const r = await b.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" });
+await r.goto(url); await r.waitForSelector("#app", { timeout: 2000 }); console.log("reduced-motion -> straight in");
+await b.close();

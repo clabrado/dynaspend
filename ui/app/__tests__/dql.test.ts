@@ -39,6 +39,16 @@ describe("DQL builders", () => {
     expect(q).toContain('contains(event.type, "Retain")');
     expect(q).toContain("client.application_context");
   });
+  it("never aggregates cost center and product in one query (positive control included)", () => {
+    const both = (q: string) => /by: \{[^}]*\bcc\b[^}]*\}/.test(q) && /by: \{[^}]*\bproduct\b[^}]*\}/.test(q);
+    expect(both("| summarize usage = sum(usage), by: {event.type, host, cc, product}")).toBe(true);
+    const qs = [D.entityDql(W), D.entityDql(W, "costcenter"), D.entityDql(W, "product"), D.entityDayDql(W, "costcenter"), D.entityDayDql(W, "product")];
+    for (const q of qs) expect(both(q)).toBe(false);
+    expect(D.entityDql(W)).not.toMatch(/dt\.cost\./);
+    expect(D.entityDql(W, "costcenter")).toContain("dt.cost.costcenter");
+    expect(D.entityDql(W, "costcenter")).not.toContain("dt.cost.product");
+    expect(D.entityDql(W, "product")).toContain("by: {event.type, host, app, dtapp, product}");
+  });
   it("drill-in filters escape the id", () => {
     const q = D.entityDailyDql(W, "host", 'HOST-"; drop');
     expect(q).toContain(JSON.stringify('HOST-"; drop'));

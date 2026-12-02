@@ -14,6 +14,8 @@ const files: Record<string, string> = {
   "01-base-totals.dql": D.baseTotalsDql(w),
   "02-base-daily.dql": D.baseDailyDql(w),
   "03-entity.dql": D.entityDql(w),
+  "03-entity-costcenter.dql": D.entityDql(w, "costcenter"),
+  "03-entity-product.dql": D.entityDql(w, "product"),
   "04-workflow-spm.dql": D.workflowSpmDql(w),
 };
 splitWindows(w.from, w.to).forEach((s, i) => {

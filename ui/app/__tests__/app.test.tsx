@@ -19,7 +19,9 @@ function billing(d: string, o: { hosts?: Row[]; cc?: string } = {}): Row[] | Err
   if (d.startsWith("fetch dt.system.events, from: now()")) return [{ "event.type": "Full-Stack Monitoring", first_event: "2026-10-04T19:45:00Z", last_event: "2026-12-02T20:00:00Z" }];
   if (d.startsWith("smartscapeNodes HOST")) return o.hosts ?? [{ id: HOST, name: "alpha", "dt.cost.costcenter": "team-x", "dt.cost.product": "prod-y" }];
   if (d.startsWith("smartscapeNodes K8S")) return [];
-  if (d.includes("by: {event.type, host, app, dtapp, cc, product}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", cc: o.cc ?? "not-allowlisted", product: "not-allowlisted", usage: 10000 }];
+  if (d.includes("by: {event.type, host, app, dtapp, cc}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", cc: o.cc ?? "not-allowlisted", usage: 10000 }];
+  if (d.includes("by: {event.type, host, app, dtapp, product}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", product: "not-allowlisted", usage: 10000 }];
+  if (d.includes("by: {event.type, host, app, dtapp}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", usage: 10000 }];
   if (d.includes("by: {event.type, day}")) return [{ "event.type": "Full-Stack Monitoring", day: "2026-12-01T00:00:00Z", usage: 10000 }];
   if (d.includes("summarize usage = sum(toDouble(usage)), events")) return [{ "event.type": "Full-Stack Monitoring", usage: 10000 }];
   return [];
@@ -114,8 +116,58 @@ describe("App", () => {
     await screen.findByTestId("ledger");
     const before = seen.filter((q) => q.includes("by: {event.type, host, app")).length;
     fireEvent.click(screen.getByTestId("period-1d"));
-    await waitFor(() => expect(seen.filter((q) => q.includes("by: {event.type, host, app")).length).toBe(before + 1));
+    await waitFor(() => expect(seen.filter((q) => q.includes("by: {event.type, host, app")).length).toBe(before + 3));
     expect(await screen.findByTestId("queryapp-table")).toBeTruthy();
     expect(screen.getByText("No query usage in this window.")).toBeTruthy();
+  });
+});
+
+describe("Cost centers and Products tabs", () => {
+  const open = async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = (d) => billing(d);
+    render(<App />);
+    await screen.findByTestId("ledger");
+  };
+  it("lists cost centers with a total that equals the period total, and labels the allow-list state", async () => {
+    await open();
+    fireEvent.click(screen.getByTestId("tab-costcenters"));
+    const table = await screen.findByTestId("costcenter-table");
+    expect(table.textContent).toMatch(/team-x/);
+    expect(table.textContent).toMatch(/from host — pending allow list/);
+    expect(screen.getByTestId("source-legend").textContent).toMatch(/pending allow list/);
+    expect(screen.getByTestId("kpi-allow").textContent).toMatch(/pending/);
+    const total = screen.getByTestId("groups-total-value").textContent;
+    fireEvent.click(screen.getByTestId("tab-overview"));
+    expect((await screen.findByTestId("kpi-spend")).textContent).toContain((total ?? "").replace("Total ", ""));
+  });
+  it("drills from a cost center to its hosts, then to the entity, and back", async () => {
+    await open();
+    fireEvent.click(screen.getByTestId("tab-costcenters"));
+    fireEvent.click((await screen.findAllByTestId("costcenter-table-row"))[0]);
+    const drill = await screen.findByTestId("group-drill");
+    expect(drill.getAttribute("data-group")).toBe("team-x");
+    expect(screen.getByTestId("group-others").textContent).toMatch(/prod-y/);
+    fireEvent.click(screen.getByTestId("group-entity-table-row"));
+    expect(await screen.findByTestId("drill")).toBeTruthy();
+    expect(screen.getByTestId("drill-close").textContent).toMatch(/Back to team-x/);
+    fireEvent.click(screen.getByTestId("drill-close"));
+    expect(await screen.findByTestId("group-drill")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("group-back"));
+    expect(await screen.findByTestId("costcenter-table")).toBeTruthy();
+  });
+  it("products tab reads its own ledger and drills to the cost centers inside", async () => {
+    await open();
+    fireEvent.click(screen.getByTestId("tab-products"));
+    fireEvent.click((await screen.findAllByTestId("product-table-row"))[0]);
+    const drill = await screen.findByTestId("group-drill");
+    expect(drill.getAttribute("data-group")).toBe("prod-y");
+    expect(screen.getByTestId("group-others").textContent).toMatch(/team-x/);
+  });
+  it("shows 'not measured', not a flat zero, when the daily query returned nothing", async () => {
+    await open();
+    fireEvent.click(screen.getByTestId("tab-costcenters"));
+    const table = await screen.findByTestId("costcenter-table");
+    expect(table.textContent).toMatch(/not measured/);
   });
 });

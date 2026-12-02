@@ -4,7 +4,7 @@ import type { Ledger, HostInfo } from "../data/allocation";
 import type { CapabilityRow } from "../data/model";
 
 const W = { from: "2026-11-25T22:00:00Z", to: "2026-12-02T22:00:00Z" };
-const emptyLedger = (o: Partial<Ledger> = {}): Ledger => ({ rows: [], shared: 0, sharedByCapability: {}, notAllowlisted: 0, unassigned: 0, unallocated: 0, allocated: 0, total: 0, unpricedTypes: [], empty: true, ...o });
+const emptyLedger = (o: Partial<Ledger> = {}): Ledger => ({ rows: [], shared: 0, sharedByCapability: {}, sharedDaily: {}, notAllowlisted: 0, unassigned: 0, unallocated: 0, allocated: 0, total: 0, unpricedTypes: [], empty: true, ...o });
 const cap = (capability: string, cost: number, share: number): CapabilityRow => ({ capability, unit: "u", native: 1, cost, share });
 const host = (id: string, o: Partial<HostInfo> = {}): HostInfo => ({ id, name: id, tags: {}, costcenter: "", product: "", cluster: "", cloud: "", hostGroup: "", hostType: "", ...o });
 const input = (o: Partial<RecInput> = {}): RecInput => ({

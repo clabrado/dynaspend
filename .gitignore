@@ -20,3 +20,7 @@ research/
 scripts/seed-cost-allocation/records/
 scripts/seed-cost-allocation/examples/fhv-demo.json
 app.config.local.envurl
+REWORK.md
+qa-shots/
+qa/fixtures/captured/
+qa/intro-harness/out/

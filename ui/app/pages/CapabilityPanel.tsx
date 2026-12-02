@@ -1,7 +1,7 @@
 import React from "react";
 import { fmtCompact, fmtMoney, fmtPct } from "../data/format";
 import { SortableTable, type Column } from "../ui/SortableTable";
-import { ShareBar, TrendBars } from "../ui/charts";
+import { ShareBar } from "../ui/charts";
 import type { CapabilityRow, QueryAppRow } from "../data/model";
 import type { Ctx } from "./types";
 
@@ -23,7 +23,6 @@ export function CapabilityPanel({ ctx }: { ctx: Ctx }) {
     <section className="cb-caps" aria-label="Spend by capability" data-testid="caps">
       <h2>Spend by capability</h2>
       <SortableTable caption="Spend by capability" rows={view.capabilities} columns={cols} rowKey={(r) => r.capability} initialSort={{ key: "cost", dir: "desc" }} testId="cap-table" emptyText="No billing usage in this window." />
-      <TrendBars days={view.daily} currency={cur} caption={`Daily estimated spend, ${ctx.win.from.slice(0, 10)} to ${ctx.win.to.slice(0, 10)}. Excludes Traces ingest (its included-volume deduction is computed per window).`} />
       <h3>Spend by Dynatrace app (query cost)</h3>
       <SortableTable caption="Query cost by Dynatrace app" rows={view.queryApps} columns={qcols} rowKey={(r) => r.app} initialSort={{ key: "cost", dir: "desc" }} testId="queryapp-table" emptyText="No query usage in this window." max={8} />
     </section>

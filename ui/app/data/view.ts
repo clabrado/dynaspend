@@ -1,4 +1,5 @@
 // Assembles the dashboard view from loaded raw data and settings. Pure: same inputs, same view.
+import { buildBreakdown, type Breakdown } from "./breakdown";
 import { allowlistNeed, appCosts, buildLedger, dimensionsFor, hostCosts, resolveDimension, type AllowlistNeed, type AppCost, type DimensionChoice, type FallbackResult, type HostCost, type HostInfo, type Ledger } from "./allocation";
 import { computeForecast, type Forecast } from "./forecast";
 import { capabilityRows, dailySeries, queryCostByApp, totalCost, type CapabilityRow, type DayPoint, type QueryAppRow, type RawTotals } from "./model";
@@ -15,6 +16,9 @@ export interface View {
   daily: DayPoint[];
   ledger: Ledger;
   costCenterLedger: Ledger;
+  /** Cost center and product breakdowns (separate ledgers: the two fields are never combined). */
+  costCenters: Breakdown;
+  products: Breakdown;
   /** Dimensions this tenant can offer, discovered from the hosts. */
   dimensions: DimensionChoice[];
   /** The dimension actually shown, and why it differs from the requested one (no value found). */
@@ -71,11 +75,15 @@ export function buildView(i: ViewInput): View {
   const extra = nonHostTotals(i.period.raw, i.period.entityRows);
   const common = { entityRows: i.period.entityRows, extraShared: extra, hosts: i.hosts, rules: i.rules, rates, proportionalShared: false };
   const dimensions = dimensionsFor(i.hosts.values());
-  const dimension = resolveDimension(i.dimensionId, dimensions, (c) => !buildLedger({ ...common, dimension: c.dim }).empty);
-  const ledger = buildLedger({ ...common, proportionalShared: i.proportionalShared, dimension: dimension.used.dim });
-  const costCenterLedger = buildLedger({ ...common, dimension: { kind: "costcenter" } });
-  const allowlist = allowlistNeed(i.period.entityRows, i.hosts, rates);
+  // Cost center and product each read their own query (billed value of that field only); every other dimension reads the base rows.
+  const rowsFor = (kind: string) => (kind === "costcenter" ? i.period.entityCostCenter : kind === "product" ? i.period.entityProduct : i.period.entityRows);
+  const dimension = resolveDimension(i.dimensionId, dimensions, (c) => !buildLedger({ ...common, entityRows: rowsFor(c.dim.kind), dimension: c.dim }).empty);
+  const ledger = buildLedger({ ...common, entityRows: rowsFor(dimension.used.dim.kind), proportionalShared: i.proportionalShared, dimension: dimension.used.dim });
+  const costCenterLedger = buildLedger({ ...common, entityRows: i.period.entityCostCenter, dayRows: i.period.dayCostCenter, dimension: { kind: "costcenter" } });
+  const productLedger = buildLedger({ ...common, entityRows: i.period.entityProduct, dayRows: i.period.dayProduct, dimension: { kind: "product" } });
+  const allowlist = allowlistNeed(i.period.entityCostCenter, i.period.entityProduct, i.hosts, rates);
 
+  const hostCostList = hostCosts(i.period.entityRows, i.hosts, i.rules, rates, { cc: i.period.entityCostCenter, product: i.period.entityProduct });
   const typesByHost = new Map<string, Set<string>>();
   for (const r of i.period.entityRows) if (r.host) (typesByHost.get(r.host) ?? typesByHost.set(r.host, new Set()).get(r.host)!).add(r.type);
 
@@ -92,8 +100,8 @@ export function buildView(i: ViewInput): View {
   });
   const warnings = [...i.period.warnings, ...(i.week?.warnings ?? []), ...(i.term?.warnings ?? [])];
   return {
-    capabilities, total, daily, ledger, costCenterLedger, dimensions, dimension, allowlist,
-    hostCosts: hostCosts(i.period.entityRows, i.hosts, i.rules, rates), appCosts: appCosts(i.period.entityRows, rates),
+    capabilities, total, daily, ledger, costCenterLedger, costCenters: buildBreakdown("costcenter", costCenterLedger, hostCostList), products: buildBreakdown("product", productLedger, hostCostList), dimensions, dimension, allowlist,
+    hostCosts: hostCostList, appCosts: appCosts(i.period.entityRows, rates),
     queryApps: queryCostByApp(i.period.entityRows, rates), forecast, recommendations,
     warnings: [...new Set(warnings)], unpriced: capabilities.filter((c) => c.cost === null).map((c) => c.capability),
   };

@@ -43,23 +43,51 @@ export const baseDailyDql = (w: Win): string =>
   `${baseHead(w)}\n| fieldsAdd day = bin(effective_start, 1d)\n| summarize usage = sum(toDouble(usage)), by: {event.type, day}\n| sort day asc`;
 
 /**
- * Raw billed total per event type and attribution fields: host, RUM application, calling Dynatrace app, cost center, product.
+ * Raw billed total per event type and attribution fields: host, RUM application, calling Dynatrace app, and at most ONE cost field
+ * (cost center or product). Cost center and product are never aggregated in the same query: call this once with no field (entities),
+ * once per field (billed values). The result column is `cc` or `product`; the other stays empty.
  * Retain types carry record-typed cost fields (key plus billed_bytes), so they are summed per type only, with no cost fields.
  */
-export const entityDql = (w: Win): string => [
-  baseHead(w),
-  `| fieldsAdd retain = contains(event.type, "Retain")`,
-  `| fieldsAdd cc = if(retain, "", else: toString(dt.cost.costcenter)), product = if(retain, "", else: toString(dt.cost.product))`,
-  `| fieldsAdd host = if(retain, "", else: toString(coalesce(dt.smartscape.host, dt.entity.host))), app = if(retain, "", else: toString(dt.entity.application))`,
-  `| fieldsAdd dtapp = client.application_context`,
-  `| summarize usage = sum(toDouble(usage)), by: {event.type, host, app, dtapp, cc, product}`,
-].join("\n");
+export function entityDql(w: Win, field?: "costcenter" | "product"): string {
+  const col = field === "costcenter" ? "cc" : field === "product" ? "product" : "";
+  const src = field === "costcenter" ? "dt.cost.costcenter" : "dt.cost.product";
+  return [
+    baseHead(w),
+    `| fieldsAdd retain = contains(event.type, "Retain")`,
+    ...(col ? [`| fieldsAdd ${col} = if(retain, "", else: toString(${src}))`] : []),
+    `| fieldsAdd host = if(retain, "", else: toString(coalesce(dt.smartscape.host, dt.entity.host))), app = if(retain, "", else: toString(dt.entity.application))`,
+    `| fieldsAdd dtapp = client.application_context`,
+    `| summarize usage = sum(toDouble(usage)), by: {event.type, host, app, dtapp${col ? `, ${col}` : ""}}`,
+  ].join("\n");
+}
+
+/** Day bucket size in days for the daily entity queries: one day up to 45 days, then wider so the row count stays bounded. */
+export const dayBinDays = (w: Win): number => {
+  const days = (Date.parse(w.to) - Date.parse(w.from)) / 86_400_000;
+  return Math.max(1, Math.ceil(days / 45));
+};
+
+/**
+ * Per host and day usage with ONE cost field (cost center or product, never both: they are not aggregated together).
+ * Feeds the daily sparkline of each cost center / product. The result column is always named `cc` or `product` as the entity query does.
+ */
+export function entityDayDql(w: Win, field: "costcenter" | "product"): string {
+  const col = field === "costcenter" ? "cc" : "product";
+  const src = field === "costcenter" ? "dt.cost.costcenter" : "dt.cost.product";
+  return [
+    baseHead(w),
+    `| fieldsAdd retain = contains(event.type, "Retain")`,
+    `| fieldsAdd ${col} = if(retain, "", else: toString(${src})), host = if(retain, "", else: toString(coalesce(dt.smartscape.host, dt.entity.host)))`,
+    `| fieldsAdd day = bin(effective_start, ${dayBinDays(w)}d)`,
+    `| summarize usage = sum(toDouble(usage)), by: {event.type, host, ${col}, day}`,
+  ].join("\n");
+}
 
 /** Per-day usage of one entity, split by event type (drill-in). Field is the BUE field that holds the entity id. */
 export function entityDailyDql(w: Win, field: "host" | "application", id: string): string {
   return [
     baseHead(w),
-    `| filter ${field === "host" ? "coalesce(dt.smartscape.host, dt.entity.host)" : "dt.entity.application"} == ${q(id)}`,
+    `| filter toString(${field === "host" ? "coalesce(dt.smartscape.host, dt.entity.host)" : "dt.entity.application"}) == ${q(id)}`,
     `| fieldsAdd day = bin(effective_start, 1d)`,
     `| summarize usage = sum(toDouble(usage)), by: {event.type, day}`,
     `| sort day asc`,

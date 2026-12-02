@@ -105,7 +105,7 @@ describe("ledger", () => {
     expect(l.total).toBe(0);
   });
   it("host costs resolve cost center and product per host", () => {
-    const hc = hostCosts(rows, hs, [], rates);
+    const hc = hostCosts(rows, hs, [], rates, { cc: rows, product: rows });
     expect(hc[0].host.id).toBe("HOST-A");
     expect(hc[0].costcenter.value).toBe("cc-a");
     expect(hc.find((h) => h.host.id === "HOST-B")!.costcenter.source).toBe("Not allow-listed");
@@ -154,14 +154,14 @@ describe("allow list need", () => {
   const hs = hosts(host("A", { costcenter: "cc-a", product: "p-a" }), host("B", { costcenter: "cc-b" }), host("C"));
   const rows = [row({ host: "A", cc: "not-allowlisted", product: "not-allowlisted" }), row({ host: "B", cc: "not-allowlisted", product: "p-real" }), row({ host: "C", cc: "not-allowlisted" }), row({ host: "A", cc: "cc-a" })];
   it("lists the exact entity values and the spend that carries no name", () => {
-    const n = allowlistNeed(rows, hs, rates);
+    const n = allowlistNeed(rows, rows, hs, rates);
     expect(n.anyNotAllowlisted).toBe(true);
     expect(n.costcenters).toEqual(["cc-a", "cc-b"]);
     expect(n.products).toEqual(["p-a"]);
     expect(n.unnamedSpend).toBeGreaterThan(0);
   });
   it("is quiet when nothing is not-allowlisted", () => {
-    expect(allowlistNeed([row({ host: "A", cc: "cc-a" })], hs, rates).anyNotAllowlisted).toBe(false);
+    expect(allowlistNeed([row({ host: "A", cc: "cc-a" })], [], hs, rates).anyNotAllowlisted).toBe(false);
   });
   it("builds the JSON body", () => {
     expect(JSON.parse(allowlistJson({ costcenters: ["a"], products: ["p"] }))).toEqual({ costcenters: { values: [{ key: "a" }] }, products: { values: [{ key: "p" }] } });

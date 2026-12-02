@@ -27,6 +27,8 @@ export default defineConfig([
     "**/dist",
     "**/.dt-app",
     "**/coverage",
+    "qa/**",
+    "qa-shots/**",
     "**/app.config.*",
     "vitest.config.mts",
     "eslint.config.mjs",

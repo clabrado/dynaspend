@@ -107,6 +107,10 @@ export interface LedgerRow {
   total: number;
   byCapability: Record<string, number>;
   hostIds: string[];
+  /** Direct cost per host id inside this row. */
+  hostCost: Record<string, number>;
+  /** Direct cost per day bucket (YYYY-MM-DD), when day rows were supplied. */
+  daily: Record<string, number>;
   hints: string[];
 }
 
@@ -115,6 +119,8 @@ export interface Ledger {
   /** Cost of rows that have no host (queries, events, RUM, log ingest...). */
   shared: number;
   sharedByCapability: Record<string, number>;
+  /** Hostless spend per day bucket, when day rows were supplied (Metrics and Traces ingest are not in it). */
+  sharedDaily: Record<string, number>;
   /** Spend billed as not-allowlisted with no entity value to name it. */
   notAllowlisted: number;
   /** Spend with no value anywhere. */
@@ -129,10 +135,12 @@ export interface Ledger {
   empty: boolean;
 }
 
-interface Bucket { key: string; label: string; source: AllocSource; rule?: string; cost: number; byCap: Record<string, number>; hosts: Set<string>; hints: Set<string> }
+interface Bucket { key: string; label: string; source: AllocSource; rule?: string; cost: number; byCap: Record<string, number>; hosts: Set<string>; hostCost: Record<string, number>; daily: Record<string, number>; hints: Set<string> }
 
 export interface LedgerInput {
   entityRows: readonly EntityRow[];
+  /** Optional rows with a `day` bucket (one query per cost field), used only for the daily series of each ledger row. */
+  dayRows?: readonly EntityRow[];
   /** Raw billed totals of types that carry no host: Metrics, Traces, Workflow, SPM. Always the shared pool. */
   extraShared: ReadonlyMap<string, number>;
   hosts: ReadonlyMap<string, HostInfo>;
@@ -170,6 +178,7 @@ export function buildLedger(input: LedgerInput): Ledger {
   const { entityRows, extraShared, hosts, rules, rates, dimension } = input;
   const buckets = new Map<string, Bucket>();
   const sharedByCap: Record<string, number> = {};
+  const sharedDaily: Record<string, number> = {};
   let shared = 0, notAllowlisted = 0, unassigned = 0;
   const unpriced = new Set<string>();
   const addShared = (type: string, raw: number) => {
@@ -181,32 +190,47 @@ export function buildLedger(input: LedgerInput): Ledger {
   };
   const bucketFor = (k: Keyed): Bucket => {
     let b = buckets.get(k.key);
-    if (!b) { b = { key: k.key, label: k.label, source: k.source, rule: k.rule, cost: 0, byCap: {}, hosts: new Set(), hints: new Set() }; buckets.set(k.key, b); }
+    if (!b) { b = { key: k.key, label: k.label, source: k.source, rule: k.rule, cost: 0, byCap: {}, hosts: new Set(), hostCost: {}, daily: {}, hints: new Set() }; buckets.set(k.key, b); }
     return b;
   };
   const isCostDim = dimension.kind === "costcenter" || dimension.kind === "product";
+  /** Which ledger row a usage row belongs to, or null when it is hostless shared spend. */
+  const classify = (r: EntityRow): { k: Keyed; host: HostInfo | undefined } | null => {
+    const known = r.host ? hosts.get(r.host) : undefined;
+    const host = r.host ? known ?? blankHost(r.host) : undefined;
+    if (!host) {
+      // No entity. A billed value still allocates it (and "not-allowlisted" is shown as such). Anything else is shared.
+      const billed = dimension.kind === "costcenter" ? r.cc : dimension.kind === "product" ? r.product : "";
+      if (isCostDim && isBilledValue(billed)) return { k: { key: billed, label: billed, source: "Billed" }, host };
+      if (isCostDim && billed === NOT_ALLOWLISTED) return { k: { key: KEY_NOT_ALLOW, label: "Not allow-listed", source: "Not allow-listed" }, host };
+      return null;
+    }
+    return { k: dimensionKey(dimension, host, r, rules), host };
+  };
 
   for (const r of entityRows) {
     const c = costOf(rates, r.type, r.usage);
     if (c === null) { unpriced.add(capabilityOf(r.type)); continue; }
     const cap = capabilityOf(r.type);
-    const known = r.host ? hosts.get(r.host) : undefined;
-    const host = r.host ? known ?? blankHost(r.host) : undefined;
-    let k: Keyed;
-    if (!host) {
-      // No entity. A billed value still allocates it (and "not-allowlisted" is shown as such). Anything else is shared.
-      const billed = dimension.kind === "costcenter" ? r.cc : dimension.kind === "product" ? r.product : "";
-      if (isCostDim && isBilledValue(billed)) k = { key: billed, label: billed, source: "Billed" };
-      else if (isCostDim && billed === NOT_ALLOWLISTED) k = { key: KEY_NOT_ALLOW, label: "Not allow-listed", source: "Not allow-listed" };
-      else { addShared(r.type, r.usage); continue; }
-    } else k = dimensionKey(dimension, host, r, rules);
+    const cl = classify(r);
+    if (!cl) { addShared(r.type, r.usage); continue; }
+    const { k, host } = cl;
     const b = bucketFor(k);
     if (k.key === KEY_NOT_ALLOW) notAllowlisted += c; else if (k.key === KEY_UNASSIGNED) unassigned += c;
     // A key reached by two routes keeps the strongest source.
     if (rank(k.source) < rank(b.source)) { b.source = k.source; b.rule = k.rule; }
     b.cost += c; b.byCap[cap] = (b.byCap[cap] ?? 0) + c;
-    if (host) b.hosts.add(host.id);
+    if (host) { b.hosts.add(host.id); b.hostCost[host.id] = (b.hostCost[host.id] ?? 0) + c; }
     if (k.hint) b.hints.add(k.hint);
+  }
+  for (const r of input.dayRows ?? []) {
+    const c = costOf(rates, r.type, r.usage);
+    const day = (r.day ?? "").slice(0, 10);
+    if (c === null || !day) continue;
+    const cl = classify(r);
+    if (!cl) { sharedDaily[day] = (sharedDaily[day] ?? 0) + c; continue; }
+    const b = bucketFor(cl.k);
+    b.daily[day] = (b.daily[day] ?? 0) + c;
   }
   for (const [type, raw] of extraShared) addShared(type, raw);
 
@@ -215,11 +239,11 @@ export function buildLedger(input: LedgerInput): Ledger {
   const rows: LedgerRow[] = [...buckets.values()].map((b) => {
     const isUn = isUnallocatedKey(b.key);
     const sharedShare = input.proportionalShared && !isUn && keyedTotal > 0 ? shared * (b.cost / keyedTotal) : 0;
-    return { key: b.key, label: b.label, source: b.source, rule: b.rule, cost: b.cost, sharedShare, total: b.cost + sharedShare, byCapability: b.byCap, hostIds: [...b.hosts], hints: [...b.hints] };
+    return { key: b.key, label: b.label, source: b.source, rule: b.rule, cost: b.cost, sharedShare, total: b.cost + sharedShare, byCapability: b.byCap, hostIds: [...b.hosts], hostCost: b.hostCost, daily: b.daily, hints: [...b.hints] };
   }).sort((a, b) => Number(isUnallocatedKey(a.key)) - Number(isUnallocatedKey(b.key)) || b.total - a.total);
 
   const unallocated = notAllowlisted + unassigned;
-  return { rows, shared, sharedByCapability: sharedByCap, notAllowlisted, unassigned, unallocated, allocated: keyedTotal, total: keyedTotal + unallocated + shared, unpricedTypes: [...unpriced].sort(), empty: keyed.length === 0 };
+  return { rows, shared, sharedByCapability: sharedByCap, sharedDaily, notAllowlisted, unassigned, unallocated, allocated: keyedTotal, total: keyedTotal + unallocated + shared, unpricedTypes: [...unpriced].sort(), empty: keyed.length === 0 };
 }
 
 const SOURCE_RANK: Record<AllocSource, number> = { Billed: 0, "Entity (pending allow list)": 1, Smartscape: 2, "Host tag": 3, "Not allow-listed": 4, Unassigned: 5 };
@@ -247,22 +271,29 @@ export function resolveDimension(requestedId: string, choices: readonly Dimensio
 /** Names that need to be on the account allow lists: the values billed events say "not-allowlisted" for, as the entities carry them. */
 export interface AllowlistNeed { costcenters: string[]; products: string[]; spend: number; unnamedSpend: number; anyNotAllowlisted: boolean }
 
-export function allowlistNeed(entityRows: readonly EntityRow[], hosts: ReadonlyMap<string, HostInfo>, rates: RateTable): AllowlistNeed {
+export function allowlistNeed(ccRows: readonly EntityRow[], productRows: readonly EntityRow[], hosts: ReadonlyMap<string, HostInfo>, rates: RateTable): AllowlistNeed {
   const cc = new Set<string>(), pr = new Set<string>();
-  let spend = 0, unnamedSpend = 0;
-  for (const r of entityRows) {
-    const ccBad = r.cc === NOT_ALLOWLISTED, prBad = r.product === NOT_ALLOWLISTED;
-    if (!ccBad && !prBad) continue;
+  // The two fields come from two separate queries, so their spend is measured apart. `spend` is the larger of the two (the
+  // same dollars can be behind both); summing would count a host's usage twice.
+  let ccSpend = 0, prSpend = 0, ccUnnamed = 0, prUnnamed = 0;
+  for (const r of ccRows) {
+    if (r.cc !== NOT_ALLOWLISTED) continue;
     const c = costOf(rates, r.type, r.usage);
     if (c === null) continue;
-    spend += c;
-    const h = r.host ? hosts.get(r.host) : undefined;
-    const a = ccBad ? entityValue("dt.cost.costcenter", h) : "", b = prBad ? entityValue("dt.cost.product", h) : "";
-    if (a) cc.add(a);
-    if (b) pr.add(b);
-    if ((ccBad && !a) || (prBad && !b)) unnamedSpend += c;
+    ccSpend += c;
+    const a = entityValue("dt.cost.costcenter", r.host ? hosts.get(r.host) : undefined);
+    if (a) cc.add(a); else ccUnnamed += c;
   }
-  return { costcenters: [...cc].sort(), products: [...pr].sort(), spend, unnamedSpend, anyNotAllowlisted: spend > 0 };
+  for (const r of productRows) {
+    if (r.product !== NOT_ALLOWLISTED) continue;
+    const c = costOf(rates, r.type, r.usage);
+    if (c === null) continue;
+    prSpend += c;
+    const b = entityValue("dt.cost.product", r.host ? hosts.get(r.host) : undefined);
+    if (b) pr.add(b); else prUnnamed += c;
+  }
+  const spend = Math.max(ccSpend, prSpend);
+  return { costcenters: [...cc].sort(), products: [...pr].sort(), spend, unnamedSpend: Math.max(ccUnnamed, prUnnamed), anyNotAllowlisted: spend > 0 };
 }
 
 /** The JSON body shape the seeding tool uses for the Account Management cost allocation allow lists. */
@@ -280,7 +311,7 @@ export interface HostCost {
   product: Resolved;
 }
 
-export function hostCosts(entityRows: readonly EntityRow[], hosts: ReadonlyMap<string, HostInfo>, rules: readonly EnrichmentRule[], rates: RateTable): HostCost[] {
+export function hostCosts(entityRows: readonly EntityRow[], hosts: ReadonlyMap<string, HostInfo>, rules: readonly EnrichmentRule[], rates: RateTable, billed?: { cc: readonly EntityRow[]; product: readonly EntityRow[] }): HostCost[] {
   const acc = new Map<string, { cost: number; byCap: Record<string, number>; cc: string; product: string }>();
   for (const r of entityRows) {
     if (!r.host) continue;
@@ -290,10 +321,18 @@ export function hostCosts(entityRows: readonly EntityRow[], hosts: ReadonlyMap<s
     cur.cost += c;
     const cap = capabilityOf(r.type);
     cur.byCap[cap] = (cur.byCap[cap] ?? 0) + c;
-    if (isBilledValue(r.cc) || (!cur.cc && r.cc)) cur.cc = r.cc;
-    if (isBilledValue(r.product) || (!cur.product && r.product)) cur.product = r.product;
     acc.set(r.host, cur);
   }
+  // The billed cost center and product of a host come from their own queries (never one query for both).
+  const pick = (rows: readonly EntityRow[] | undefined, field: "cc" | "product") => {
+    for (const r of rows ?? []) {
+      const cur = r.host ? acc.get(r.host) : undefined;
+      const v = r[field];
+      if (cur && (isBilledValue(v) || (!cur[field] && v))) cur[field] = v;
+    }
+  };
+  pick(billed?.cc, "cc");
+  pick(billed?.product, "product");
   return [...acc.entries()].map(([id, v]) => {
     const host = hosts.get(id) ?? blankHost(id);
     return {

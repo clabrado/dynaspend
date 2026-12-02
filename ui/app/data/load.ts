@@ -1,7 +1,7 @@
 // Orchestration: "agentic discovery", then planned queries. The app first asks what exists (event types, hosts, rules,
 // earliest billing event), then plans the queries for the chosen window. Windows over 14 days split for the two
 // included-volume queries. Everything takes a `run` function, so tests can drive it without Grail.
-import { baseDailyDql, baseTotalsDql, clustersDql, discoveryDql, entityDql, hostsDql, metricsDailyDql, tracesDql, workflowSpmDql } from "./dql";
+import { baseDailyDql, baseTotalsDql, clustersDql, discoveryDql, entityDayDql, entityDql, hostsDql, metricsDailyDql, tracesDql, workflowSpmDql } from "./dql";
 import { splitWindows, type Win } from "./period";
 import { addRaw, parseDiscovery, parseEntityRows, totalsFromRows, type Discovery, type EntityRow, type RawTotals, type Row } from "./model";
 import { parseHost, type HostInfo } from "./allocation";
@@ -55,13 +55,32 @@ export async function loadTotals(run: Run, win: Win): Promise<Totals> {
 
 export interface PeriodRaw extends Totals {
   baseDaily: Row[];
+  /** Per host / app / calling app rows with NO cost field. */
   entityRows: EntityRow[];
+  /** The same grain with the billed cost center only (`cc`), and with the billed product only (`product`): never both in one query. */
+  entityCostCenter: EntityRow[];
+  entityProduct: EntityRow[];
+  /** Per host and day rows, one list per cost field. Empty when that query failed (see warnings). */
+  dayCostCenter: EntityRow[];
+  dayProduct: EntityRow[];
 }
 
 /** Everything the dashboard needs for one period window. */
 export async function loadPeriod(run: Run, win: Win): Promise<PeriodRaw> {
-  const [totals, daily, entity] = await Promise.all([loadTotals(run, win), guard("billing", () => run(baseDailyDql(win))), guard("billing", () => run(entityDql(win)))]);
-  return { ...totals, baseDaily: daily, entityRows: parseEntityRows(entity) };
+  const soft = <T,>(fn: () => Promise<T>) => Promise.allSettled([guard("billing", fn)]).then((r) => r[0]);
+  const [totals, daily, entity, entCc, entProduct, dayCc, dayProduct] = await Promise.all([
+    loadTotals(run, win), guard("billing", () => run(baseDailyDql(win))), guard("billing", () => run(entityDql(win))),
+    soft(() => run(entityDql(win, "costcenter"))), soft(() => run(entityDql(win, "product"))),
+    soft(() => run(entityDayDql(win, "costcenter"))), soft(() => run(entityDayDql(win, "product"))),
+  ]);
+  const warnings = [...totals.warnings];
+  if (entCc.status === "rejected" || entProduct.status === "rejected") warnings.push("The billed cost center and product could not be measured; spend is placed from the host values instead.");
+  if (dayCc.status === "rejected" || dayProduct.status === "rejected") warnings.push("The daily trend per cost center and product could not be measured; the totals are unaffected.");
+  const rowsOf = (r: PromiseSettledResult<Row[]>): EntityRow[] => (r.status === "fulfilled" ? parseEntityRows(r.value) : []);
+  return {
+    ...totals, warnings, baseDaily: daily, entityRows: parseEntityRows(entity),
+    entityCostCenter: rowsOf(entCc), entityProduct: rowsOf(entProduct), dayCostCenter: rowsOf(dayCc), dayProduct: rowsOf(dayProduct),
+  };
 }
 
 export interface Landscape {

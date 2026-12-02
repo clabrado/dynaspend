@@ -1,5 +1,5 @@
 {
   "extends": "../ui/tsconfig.json",
   "compilerOptions": { "rootDir": "..", "noEmit": true, "typeRoots": ["../node_modules/@types", "../node_modules/@dynatrace"] },
-  "include": ["*.ts", "../ui/app/data/**/*.ts"]
+  "include": ["*.ts", "harness/*.ts", "../qa/fixtures/captured/*.json", "../ui/app/data/**/*.ts"]
 }

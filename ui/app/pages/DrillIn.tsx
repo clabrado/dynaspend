@@ -12,7 +12,6 @@ import { useLoad } from "../data/useLoad";
 import { DtLink } from "../ui/DtLink";
 import { TrendBars } from "../ui/charts";
 import type { Ctx } from "./types";
-import { hostCosts } from "../data/allocation";
 
 const NEIGHBOUR_LABEL: Record<string, string> = {
   PROCESS: "processes", CONTAINER: "containers", SERVICE: "services", K8S_NODE: "Kubernetes node", DISK: "disks", NETWORK_INTERFACE: "network interfaces",
@@ -34,7 +33,7 @@ function daysFrom(rows: readonly Row[], rates: Ctx["settings"]["rates"], fromIso
   return [...m.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 
-export function DrillIn({ ctx }: { ctx: Ctx }) {
+export function DrillIn({ ctx, back }: { ctx: Ctx; back?: { label: string; onClick: () => void } }) {
   const t = ctx.target;
   const { win, settings } = ctx;
   const cur = settings.currency;
@@ -46,7 +45,7 @@ export function DrillIn({ ctx }: { ctx: Ctx }) {
   if (!t) return null;
 
   const host = t.kind === "host" ? ctx.hosts.get(t.id) : undefined;
-  const hc = t.kind === "host" ? hostCosts(ctx.period.entityRows, ctx.hosts, ctx.rules, settings.rates).find((h) => h.host.id === t.id) : undefined;
+  const hc = t.kind === "host" ? ctx.view.hostCosts.find((h) => h.host.id === t.id) : undefined;
   const app = t.kind === "app" ? ctx.view.appCosts.find((a) => a.id === t.id) : undefined;
   const cost = hc?.cost ?? app?.cost ?? 0;
   const byCap = Object.entries(hc?.byCapability ?? {}).sort((a, b) => b[1] - a[1]);
@@ -60,7 +59,7 @@ export function DrillIn({ ctx }: { ctx: Ctx }) {
     <section className="cb-drill" aria-label={`Drill-in: ${title}`} data-testid="drill">
       <div className="cb-drill-head">
         <div><h2>{title}</h2><span className="cb-muted">{t.kind === "host" ? "Host" : "RUM application"} · {t.id}</span></div>
-        <button type="button" className="cb-btn" onClick={() => ctx.select(null)} data-testid="drill-close">Back to overview</button>
+        <button type="button" className="cb-btn" onClick={back ? back.onClick : () => ctx.select(null)} data-testid="drill-close">{back ? back.label : "Back to overview"}</button>
       </div>
       <dl className="cb-facts">
         <div><dt>Estimated cost, this window</dt><dd data-testid="drill-cost">{fmtMoney(cost, cur)}</dd></div>

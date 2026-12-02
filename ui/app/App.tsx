@@ -3,6 +3,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { installFonts } from "./brand/fonts";
 import { BrandLogo } from "./brand/BrandLogo";
+import { DollarMark } from "./ui/charts";
 import { loadLandscape, loadPeriod, loadTotals } from "./data/load";
 import { DEFAULT_PERIOD, PERIODS, periodWindow } from "./data/period";
 import { clearQueryCache, runDql } from "./data/runner";
@@ -18,21 +19,21 @@ import { getMuted } from "./sound/mute";
 import { Synth } from "./sound/synth";
 import { CommitMeter } from "./ui/CommitMeter";
 import { Segmented } from "./ui/Toggle";
-import { CapabilityPanel } from "./pages/CapabilityPanel";
-import { DrillIn } from "./pages/DrillIn";
+import { Groups } from "./pages/Groups";
+import { Overview } from "./pages/Overview";
 import { Entities } from "./pages/Entities";
-import { Ledger } from "./pages/Ledger";
-import { Recommendations } from "./pages/Recommendations";
 import { SettingsPage } from "./pages/SettingsPage";
 import { Setup } from "./pages/Setup";
 import { AllowlistBanner } from "./pages/AllowlistBanner";
-import type { Ctx, Target } from "./pages/types";
+import type { Ctx, GroupSel, Target } from "./pages/types";
 import "./styles/app.css";
 
 installFonts();
 
-type Tab = "overview" | "entities" | "settings";
-const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Overview" }, { id: "entities", label: "Entities" }, { id: "settings", label: "Settings" }];
+type Tab = "overview" | "costcenters" | "products" | "entities" | "settings";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "overview", label: "Overview" }, { id: "costcenters", label: "Cost centers" }, { id: "products", label: "Products" }, { id: "entities", label: "Entities" }, { id: "settings", label: "Settings" },
+];
 const synth = new Synth();
 
 const introDisabled = (): boolean => { try { return new URLSearchParams(window.location.search).get("intro") === "0"; } catch { return false; } };
@@ -48,6 +49,7 @@ export function App() {
   const [dimensionId, setDimensionId] = useState("costcenter");
   const [split, setSplit] = useState(false);
   const [target, select] = useState<Target | null>(null);
+  const [group, setGroup] = useState<GroupSel | null>(null);
   const [saved, setSaved] = useState<{ settings: Settings; where: string } | null>(null);
   const [setupSkipped, setSetupSkipped] = useState(false);
 
@@ -86,7 +88,7 @@ export function App() {
     const ex = { ...settings, example: true, setupDone: true };
     settingsStore.save(ex).then((where) => setSaved({ settings: ex, where }), () => { /* not saved: the prompt stays closed for this session */ });
   }, [settings]);
-  const refresh = useCallback(() => { clearQueryCache(); select(null); setNow(new Date()); setGen((g) => g + 1); }, []);
+  const refresh = useCallback(() => { clearQueryCache(); select(null); setGroup(null); setNow(new Date()); setGen((g) => g + 1); }, []);
   const saveSettings = useCallback(async (s: Settings) => {
     const where = await settingsStore.save(s);
     setSaved({ settings: s, where });
@@ -96,7 +98,7 @@ export function App() {
 
   const ctx: Ctx | null = view && land && win && settings && period.status === "ready" ? {
     view, win, settings, hosts: land.hosts, clusterIds: land.clusterIds, rules, period: period.data,
-    dimensionId, setDimensionId, split, setSplit, target, select,
+    dimensionId, setDimensionId, split, setSplit, target, select, group, setGroup,
   } : null;
 
   const loadError = landscape.status === "error" ? landscape.error : period.status === "error" ? period.error : null;
@@ -112,28 +114,34 @@ export function App() {
       )}
       <header className="cb-header">
         <div className="cb-brand">
-          <BrandLogo height={22} />
-          <h1>DynaSpend</h1>
+          <DollarMark size={34} />
+          <div>
+            <h1><b>DynaSpend</b></h1>
+            <small>Dynatrace Platform Subscription spend</small>
+          </div>
+          <span className="cb-dt"><BrandLogo height={18} /></span>
         </div>
-        <Segmented label="Period" choices={PERIODS.map((p) => ({ id: p.id, label: p.label }))} value={periodId} onChange={(v) => { setPeriodId(v); select(null); }} testId="period" />
+        <nav className="cb-tabs" role="tablist" aria-label="Pages">
+          {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : undefined} onClick={() => { select(null); setGroup(null); setTab(t.id); }} data-testid={`tab-${t.id}`}>{t.label}</button>)}
+        </nav>
         <div className="cb-header-tools">
           <button type="button" className="cb-btn" onClick={refresh} data-testid="refresh">Refresh</button>
           <button type="button" className="cb-btn" aria-pressed={muted} onClick={() => setMuted(!muted)} data-testid="mute">{muted ? "Sound off" : "Sound on"}</button>
           <button type="button" className="cb-btn" onClick={() => { setIntroRun((r) => r + 1); setIntroOpen(true); }} data-testid="replay">Replay intro</button>
         </div>
       </header>
-      <div className="cb-discovery" data-testid="discovery" aria-live="polite">
-        {land && win ? (
-          <>
-            <span>Discovered {land.discovery.eventTypes.length} billing event types, {land.hosts.size} hosts, {land.k8sClusters} K8s clusters{ctx ? `, ${ctx.view.appCosts.length} RUM apps` : ""}. Data since {land.discovery.firstEvent ? fmtDate(land.discovery.firstEvent) : "n/a"}.</span>
-            <span>Window {fmtDateTime(win.from)} to {fmtDateTime(win.to)}, {win.days.toFixed(win.days < 10 ? 1 : 0)} days{period.status === "ready" ? `, ${period.data.windows} ingest window${period.data.windows === 1 ? "" : "s"} of 14 days or less` : ""}. Billing events arrive up to about 80 minutes late; Metrics up to 4 hours.</span>
-            {win.clamped && <span className="cb-clamp" data-testid="clamp">Starts at the first billing event on this tenant ({fmtDate(win.from)}). You asked for {win.period.label}, which begins {fmtDate(win.requestedFrom)}.</span>}
-          </>
-        ) : <span>{landscape.status === "error" ? "Discovery failed." : "Discovering what this tenant bills…"}</span>}
+      <div className="cb-bar-sub">
+        <div className="cb-discovery" data-testid="discovery" aria-live="polite">
+          {land && win ? (
+            <>
+              <span>Discovered {land.discovery.eventTypes.length} billing event types, {land.hosts.size} hosts, {land.k8sClusters} K8s clusters{ctx ? `, ${ctx.view.appCosts.length} RUM apps` : ""}. Data since {land.discovery.firstEvent ? fmtDate(land.discovery.firstEvent) : "n/a"}.</span>
+              <span>Window {fmtDateTime(win.from)} to {fmtDateTime(win.to)}, {win.days.toFixed(win.days < 10 ? 1 : 0)} days{period.status === "ready" ? `, ${period.data.windows} ingest window${period.data.windows === 1 ? "" : "s"} of 14 days or less` : ""}. Billing events arrive up to about 80 minutes late; Metrics up to 4 hours.</span>
+              {win.clamped && <span className="cb-clamp" data-testid="clamp">Starts at the first billing event on this tenant ({fmtDate(win.from)}). You asked for {win.period.label}, which begins {fmtDate(win.requestedFrom)}.</span>}
+            </>
+          ) : <span>{landscape.status === "error" ? "Discovery failed." : "Discovering what this tenant bills…"}</span>}
+        </div>
+        <Segmented label="Period" choices={PERIODS.map((p) => ({ id: p.id, label: p.label }))} value={periodId} onChange={(v) => { setPeriodId(v); select(null); }} testId="period" />
       </div>
-      <nav className="cb-tabs" role="tablist" aria-label="Pages">
-        {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : undefined} onClick={() => setTab(t.id)} data-testid={`tab-${t.id}`}>{t.label}</button>)}
-      </nav>
       <main className="cb-main">
         {firstRun && settings && <Setup initial={settings} onSave={saveSettings} onUseExample={exampleSave} />}
         {loadError && (
@@ -152,14 +160,14 @@ export function App() {
           <p className="cb-muted" data-testid="loading">Planning and running queries for {periodLabel}…</p>
         ) : ctx && (
           <>
-            {tab === "overview" && <AllowlistBanner need={ctx.view.allowlist} currency={ctx.settings.currency} />}
-            {tab === "overview" && <CommitMeter forecast={ctx.view.forecast} settings={ctx.settings} loading={term.status === "loading"} onSettings={() => setTab("settings")} />}
-            {tab === "overview" ? (
-              <div className="cb-split">
-                <Ledger ctx={ctx} />
-                <div className="cb-right">{ctx.target ? <DrillIn ctx={ctx} /> : <><CapabilityPanel ctx={ctx} /><Recommendations items={ctx.view.recommendations} /></>}</div>
-              </div>
-            ) : <Entities ctx={ctx} />}
+            {tab === "overview" && (
+              <Overview ctx={ctx} periodLabel={periodLabel} meter={<CommitMeter forecast={ctx.view.forecast} settings={ctx.settings} loading={term.status === "loading"} onSettings={() => setTab("settings")} />}
+                allow={<AllowlistBanner need={ctx.view.allowlist} currency={ctx.settings.currency} />}
+                onOpenGroup={(kind) => { select(null); setGroup(null); setTab(kind === "costcenter" ? "costcenters" : "products"); }} />
+            )}
+            {tab === "costcenters" && <Groups ctx={ctx} kind="costcenter" />}
+            {tab === "products" && <Groups ctx={ctx} kind="product" />}
+            {tab === "entities" && <Entities ctx={ctx} />}
             <p className="cb-foot">Dollar amounts are list-price estimates from the public Dynatrace rate card, not your contract and not an invoice. Usage in native units is measured from billing usage events. Total {fmtInt(ctx.view.capabilities.length)} capabilities in this window.</p>
           </>
         )}

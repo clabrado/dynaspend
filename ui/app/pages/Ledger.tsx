@@ -23,7 +23,7 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
   const ledger = view.ledger;
   const lines = useMemo<Line[]>(() => {
     const pool: Line[] = !ctx.split && ledger.shared > 0
-      ? [{ key: "\u0000pool", label: "Shared platform", source: "Unassigned", cost: ledger.shared, sharedShare: 0, total: ledger.shared, byCapability: ledger.sharedByCapability, hostIds: [], hints: [], pool: true }] : [];
+      ? [{ key: "\u0000pool", label: "Shared platform", source: "Unassigned", cost: ledger.shared, sharedShare: 0, total: ledger.shared, byCapability: ledger.sharedByCapability, hostIds: [], hostCost: {}, daily: {}, hints: [], pool: true }] : [];
     return [...ledger.rows, ...pool];
   }, [ledger, ctx.split]);
   const total = ledger.total;

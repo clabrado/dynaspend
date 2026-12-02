@@ -6,6 +6,8 @@ import type { EnrichmentRule } from "../data/rules";
 import type { View } from "../data/view";
 
 export type Target = { kind: "host" | "app"; id: string };
+/** The cost center or product whose drill page is open. */
+export type GroupSel = { kind: "costcenter" | "product"; key: string };
 
 export interface Ctx {
   view: View;
@@ -21,4 +23,6 @@ export interface Ctx {
   setSplit: (v: boolean) => void;
   target: Target | null;
   select: (t: Target | null) => void;
+  group: GroupSel | null;
+  setGroup: (g: GroupSel | null) => void;
 }
