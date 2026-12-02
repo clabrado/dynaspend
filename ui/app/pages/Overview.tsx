@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import { fmtMoney, fmtPct } from "../data/format";
 import { Donut, TrendBars, seriesColor, type Slice } from "../ui/charts";
 import { Kpi, KpiStrip } from "../ui/Kpi";
-import { CapabilityPanel } from "./CapabilityPanel";
+import { CapabilityPanel, QueryAppPanel } from "./CapabilityPanel";
 import { DrillIn } from "./DrillIn";
 import { Ledger } from "./Ledger";
 import { Recommendations } from "./Recommendations";
@@ -60,9 +60,15 @@ export function Overview({ ctx, periodLabel, meter, allow, onOpenGroup }: { ctx:
           <TrendBars days={view.daily} currency={cur} height={170} caption={`Daily estimated spend, ${win.from.slice(0, 10)} to ${win.to.slice(0, 10)}.`} />
         </section>
       </div>
-      <div className="cb-split">
-        <Ledger ctx={ctx} />
-        <div className="cb-right">{ctx.target ? <DrillIn ctx={ctx} /> : <><CapabilityPanel ctx={ctx} /><Recommendations items={view.recommendations} /></>}</div>
+      <div className="cb-ov">
+        <div className="cb-ov-l">
+          <div className="cb-ov-ledger"><Ledger ctx={ctx} /></div>
+          <div className="cb-ov-recs"><Recommendations items={view.recommendations} /></div>
+        </div>
+        <div className="cb-ov-r">
+          <div className="cb-ov-caps">{ctx.target ? <DrillIn ctx={ctx} /> : <CapabilityPanel ctx={ctx} />}</div>
+          <div className="cb-ov-apps"><QueryAppPanel ctx={ctx} /></div>
+        </div>
       </div>
     </div>
   );

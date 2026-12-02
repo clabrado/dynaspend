@@ -49,7 +49,11 @@ const open = async (w, h, query = "?fixture=1&intro=0") => {
   await page.waitForTimeout(500);
   return { page, ctx };
 };
-const snap = async (page, name, w, h) => { await page.screenshot({ path: `${shots}/${name}-${w}x${h}.png`, fullPage: true }); };
+const snap = async (page, name, w, h) => {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (over > 0) log.push(`[${w}x${h}] ${name}: horizontal overflow of ${over}px`);
+  await page.screenshot({ path: `${shots}/${name}-${w}x${h}.png`, fullPage: true });
+};
 
 if (wantPages.includes("intro")) {
   // The REAL intro in the real app, over fixture data: start gate, mid-slam, the real spend number, wordmark, final frame.

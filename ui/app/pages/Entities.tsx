@@ -28,14 +28,14 @@ export function Entities({ ctx }: { ctx: Ctx }) {
     { key: "cloud", label: "Cloud", sort: (r) => r.cloud, render: (r) => r.cloud },
   ];
   return (
-    <div className="cb-split">
+    <div className="cb-entities-split">
+      {ctx.target && <DrillIn ctx={ctx} />}
       <section className="cb-ledger" aria-label="Entities" data-testid="entities">
-        <div className="cb-ledger-head"><h2>Entities</h2><span className="cb-tag">List-price estimate</span></div>
+        <div className="cb-ledger-head"><h2>Entities</h2><span className="cb-tag">List-price estimate</span>{!ctx.target && <span className="cb-muted">Click a row to open its drill-in</span>}</div>
         <SortableTable caption="Entities billed in this window" rows={rows} columns={cols} rowKey={(r) => `${r.kind}:${r.key}`} initialSort={{ key: "cost", dir: "desc" }}
           onRowOpen={(r) => ctx.select({ kind: r.kind, id: r.id })} selectedKey={ctx.target ? ctx.target.id : null} testId="entity-table" emptyText="No host or application was billed in this window." />
         <p className="cb-muted cb-note">Hosts come from Full-Stack, Runtime Vulnerability Analytics and related events. RUM applications are listed by their entity id.</p>
       </section>
-      <div>{ctx.target ? <DrillIn ctx={ctx} /> : <p className="cb-muted cb-empty">Select an entity to open its drill-in here.</p>}</div>
     </div>
   );
 }

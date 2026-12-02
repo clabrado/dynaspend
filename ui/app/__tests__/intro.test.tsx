@@ -2,8 +2,8 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { BEATS, END_MS, FIRST_GATED, FLASH_BEATS, initialIntro, introReducer, MIN_FLASH_GAP_MS, scramble } from "../intro/machine";
-import { Intro, odometerCells } from "../intro/Intro";
+import { BEATS, COUNT_MS, easeOut, END_MS, FIRST_GATED, initialIntro, introReducer } from "../intro/machine";
+import { Intro } from "../intro/Intro";
 import { Synth } from "../sound/synth";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
@@ -31,34 +31,34 @@ describe("intro machine", () => {
     const s = initialIntro({ reducedMotion: false, disabled: false });
     expect(introReducer(s, "FINISHED")).toBe(s);
   });
-  it("is 4 to 6 seconds long with ordered beats, and flashes stay under 3 per second", () => {
-    expect(END_MS).toBeGreaterThanOrEqual(4000); expect(END_MS).toBeLessThanOrEqual(6000);
+  it("is 3 to 4 seconds long with ordered beats and no flash beats", () => {
+    expect(END_MS).toBeGreaterThanOrEqual(3000); expect(END_MS).toBeLessThanOrEqual(4000);
     const ats = BEATS.map((b) => b.at);
     expect([...ats].sort((a, b) => a - b)).toEqual(ats);
-    expect(BEATS[FIRST_GATED].name).toBe("number");
-    const f = BEATS.filter((b) => FLASH_BEATS.includes(b.name)).map((b) => b.at);
-    for (let i = 1; i < f.length; i++) expect(f[i] - f[i - 1]).toBeGreaterThanOrEqual(MIN_FLASH_GAP_MS);
-    for (let i = 0; i + 3 < f.length; i++) expect(f[i + 3] - f[i]).toBeGreaterThan(1000); // never 4 flashes inside one second
+    expect(BEATS[FIRST_GATED].name).toBe("count");
+    expect(COUNT_MS).toBe(BEATS[2].at - BEATS[1].at);
+    expect(BEATS.map((b) => b.name)).toEqual(["meter", "count", "land", "mark", "exit"]);
   });
-  it("splits an amount into digits and fixed marks, and scrambles left to right", () => {
-    expect(odometerCells("$1,2").map((c) => c.wheel)).toEqual([false, true, false, true]);
-    expect(scramble("$1,234", 1, () => 0.9)).toBe("$1,234");
-    expect(scramble("$1,234", 0, () => 0.9)).toBe("$9,999");
-    expect(scramble("$1,234", 0.5, () => 0.9)).toBe("$1,299"); // 4 digits, first 2 kept
+  it("eases the count smoothly from 0 to 1 and never overshoots", () => {
+    expect(easeOut(0)).toBe(0); expect(easeOut(1)).toBe(1); expect(easeOut(2)).toBe(1); expect(easeOut(-1)).toBe(0);
+    let last = 0;
+    for (let i = 1; i <= 20; i++) { const v = easeOut(i / 20); expect(v).toBeGreaterThan(last); last = v; }
   });
 });
 
 describe("Intro component", () => {
-  const mkSynth = () => { const s = new Synth(null); for (const m of ["thump", "coins", "chaChing", "rise", "bass"] as const) vi.spyOn(s, m); return s; };
+  const mkSynth = () => { const s = new Synth(null); for (const m of ["swell", "chime", "soft"] as const) vi.spyOn(s, m); return s; };
   const props = (o: Partial<React.ComponentProps<typeof Intro>> = {}) => ({ total: 1234.5, currency: "USD", periodLabel: "1 week", error: null, synth: mkSynth(), muted: false, onMute: vi.fn(), onDone: vi.fn(), ...o });
-  it("shows the DynaSpend wordmark on the start screen", () => {
+  it("shows the DynaSpend wordmark and the Open DynaSpend button on the start screen", () => {
     render(<Intro {...props()} />);
     expect(screen.getByTestId("intro-start").textContent).toContain("DynaSpend");
     expect(screen.getByTestId("wordmark").getAttribute("aria-label")).toBe("DynaSpend");
+    expect(screen.getByTestId("intro-go").textContent).toBe("Open DynaSpend");
+    expect(document.body.textContent).not.toMatch(/cash in/i);
   });
   it("plays no sound before the gesture", () => {
     const p = props(); render(<Intro {...p} />);
-    expect(p.synth.thump).not.toHaveBeenCalled();
+    expect(p.synth.swell).not.toHaveBeenCalled();
   });
   it("Skip button, Escape and Enter leave the intro", () => {
     const a = props(); render(<Intro {...a} />);
@@ -81,41 +81,46 @@ describe("Intro component", () => {
     fireEvent.click(screen.getByTestId("intro-mute"));
     expect(p.onMute).toHaveBeenCalledWith(true);
   });
-  it("plays the cuts with their sounds, shows the real spend, then finishes", () => {
+  it("counts the real spend up, chimes when it lands, shows both marks, then finishes", () => {
     vi.useFakeTimers();
     const p = props(); render(<Intro {...p} />);
     fireEvent.click(screen.getByTestId("intro-go"));
     act(() => { vi.advanceTimersByTime(10); });
-    expect(screen.getByTestId("intro").getAttribute("data-beat")).toBe("dollar");
-    expect(p.synth.thump).toHaveBeenCalledTimes(1);
-    act(() => { vi.advanceTimersByTime(BEATS[1].at); });
-    expect(p.synth.coins).toHaveBeenCalledTimes(1);
-    act(() => { vi.advanceTimersByTime(BEATS[FIRST_GATED].at - BEATS[1].at); });
-    expect(screen.getByTestId("intro").getAttribute("data-beat")).toBe("number");
-    expect(screen.getByTestId("slam").getAttribute("aria-label")).toBe("$1,235");
-    expect(p.synth.chaChing).toHaveBeenCalledTimes(1);
-    act(() => { vi.advanceTimersByTime(700); });
-    expect(screen.getByTestId("slam").textContent).toBe("$1,235");
-    act(() => { vi.advanceTimersByTime(BEATS[3].at - BEATS[FIRST_GATED].at); });
-    expect(screen.getByTestId("intro").getAttribute("data-beat")).toBe("wordmark");
-    expect(p.synth.rise).toHaveBeenCalledTimes(1);
-    act(() => { vi.advanceTimersByTime(BEATS[4].at - BEATS[3].at); });
-    expect(p.synth.bass).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("intro").getAttribute("data-beat")).toBe("meter");
+    expect(p.synth.swell).toHaveBeenCalledTimes(1);
+    expect(p.synth.chime).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(BEATS[1].at + 5); });
+    act(() => { vi.advanceTimersByTime(COUNT_MS / 2); }); // the count starts when the beat renders
+    expect(screen.getByTestId("intro").getAttribute("data-beat")).toBe("count");
+    const mid = screen.getByTestId("spend-figure").textContent ?? "";
+    expect(mid).toMatch(/^\$[\d,]+$/); // a real, partial amount, not a decoy
+    expect(Number(mid.replace(/[^\d]/g, ""))).toBeGreaterThan(0);
+    expect(Number(mid.replace(/[^\d]/g, ""))).toBeLessThan(1235);
+    expect(screen.getByTestId("spend-figure").getAttribute("aria-label")).toBe("$1,235");
+    act(() => { vi.advanceTimersByTime(COUNT_MS / 2); });
+    expect(screen.getByTestId("intro").getAttribute("data-beat")).toBe("land");
+    expect(screen.getByTestId("spend-figure").textContent).toBe("$1,235");
+    expect(p.synth.chime).toHaveBeenCalledTimes(1);
+    act(() => { vi.advanceTimersByTime(BEATS[3].at - BEATS[2].at + 20); });
+    expect(screen.getByTestId("intro").getAttribute("data-beat")).toBe("mark");
+    expect(screen.getAllByTestId("wordmark")).toHaveLength(1);
+    expect(p.synth.soft).toHaveBeenCalledTimes(1);
     expect(p.onDone).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(END_MS - BEATS[4].at + 20); });
+    act(() => { vi.advanceTimersByTime(END_MS - BEATS[3].at + 100); });
     expect(p.onDone).toHaveBeenCalledTimes(1);
   });
-  it("holds the number until the real spend arrives, then plays on", () => {
+  it("holds on the meter until the real spend arrives, then plays on", () => {
     vi.useFakeTimers();
     const p = props({ total: null }); const { rerender } = render(<Intro {...p} />);
     fireEvent.click(screen.getByTestId("intro-go"));
     act(() => { vi.advanceTimersByTime(END_MS + 2000); });
     expect(p.onDone).not.toHaveBeenCalled();
-    expect(p.synth.chaChing).not.toHaveBeenCalled();
+    expect(p.synth.chime).not.toHaveBeenCalled();
+    expect(screen.getByTestId("spend-figure").textContent).toBe("");
     rerender(<Intro {...p} total={50} />);
-    act(() => { vi.advanceTimersByTime(50); });
-    expect(p.synth.chaChing).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("slam").getAttribute("aria-label")).toBe("$50.00");
+    act(() => { vi.advanceTimersByTime(BEATS[2].at + 100); });
+    expect(p.synth.chime).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("spend-figure").textContent).toBe("$50.00");
     act(() => { vi.advanceTimersByTime(END_MS + 100); });
     expect(p.onDone).toHaveBeenCalledTimes(1);
   });

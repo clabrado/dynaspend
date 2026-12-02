@@ -24,8 +24,8 @@ const run = async (name, size, query, times) => {
   console.log(name, "finished after ms:", total, "errors:", errs.length ? errs : "none");
   await p.close();
 };
-await run("desktop", { width: 1280, height: 720 }, "", [150, 450, 800, 1900, 2200, 3100, 4100, 5100]);
-await run("phone", { width: 390, height: 780 }, "", [200, 2000, 3200, 4200]);
+await run("desktop", { width: 1280, height: 720 }, "", [200, 700, 1200, 1700, 2100, 2500, 3000, 3500]);
+await run("phone", { width: 390, height: 780 }, "", [300, 1500, 2100, 2900]);
 // skip with Esc
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 await p.goto(url); await p.click("[data-testid=intro-go]"); await p.waitForTimeout(500); await p.keyboard.press("Escape");

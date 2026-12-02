@@ -10,7 +10,9 @@ import { fmtCompact, fmtMoney, numOrUndef, str } from "../data/format";
 import { runDql } from "../data/runner";
 import { useLoad } from "../data/useLoad";
 import { DtLink } from "../ui/DtLink";
-import { TrendBars } from "../ui/charts";
+import { ShareBar, TrendBars } from "../ui/charts";
+import { Kpi, KpiStrip } from "../ui/Kpi";
+import type { HostCost } from "../data/allocation";
 import type { Ctx } from "./types";
 
 const NEIGHBOUR_LABEL: Record<string, string> = {
@@ -55,52 +57,76 @@ export function DrillIn({ ctx, back }: { ctx: Ctx; back?: { label: string; onCli
   const hoodRows = hood.status === "ready" ? hood.data : [];
   const k8sNode = hoodRows.find((r) => str(r.other_type) === "K8S_NODE");
 
+  const siblings = (label: string, value: string | null | undefined, pick: (h: HostCost) => string | null | undefined) => {
+    if (!hc || !value) return null;
+    const rows = ctx.view.hostCosts.filter((h) => h.host.id !== t.id && pick(h) === value).sort((a, b) => b.cost - a.cost).slice(0, 8);
+    if (rows.length === 0) return null;
+    return (
+      <section className="cb-dpanel" aria-label={`Other hosts in ${label} ${value}`} data-testid={`siblings-${label.replace(" ", "-")}`}>
+        <h3>Same {label}: {value}</h3>
+        <ul className="cb-sib">{rows.map((h) => <li key={h.host.id}><button type="button" onClick={() => ctx.select({ kind: "host", id: h.host.id })}>{h.host.name}</button><b className="is-num">{fmtMoney(h.cost, cur)}</b></li>)}</ul>
+      </section>
+    );
+  };
+  const capMax = byCap[0]?.[1] ?? 0;
+
   return (
     <section className="cb-drill" aria-label={`Drill-in: ${title}`} data-testid="drill">
       <div className="cb-drill-head">
         <div><h2>{title}</h2><span className="cb-muted">{t.kind === "host" ? "Host" : "RUM application"} · {t.id}</span></div>
         <button type="button" className="cb-btn" onClick={back ? back.onClick : () => ctx.select(null)} data-testid="drill-close">{back ? back.label : "Back to overview"}</button>
       </div>
-      <dl className="cb-facts">
-        <div><dt>Estimated cost, this window</dt><dd data-testid="drill-cost">{fmtMoney(cost, cur)}</dd></div>
-        {hc && <div><dt>Cost center</dt><dd>{hc.costcenter.value ?? "Unassigned"}<small>{hc.costcenter.source}{hc.costcenter.rule ? ` · ${hc.costcenter.rule}` : ""}</small></dd></div>}
-        {hc && <div><dt>Product</dt><dd>{hc.product.value ?? "Unassigned"}<small>{hc.product.source}{hc.product.rule ? ` · ${hc.product.rule}` : ""}</small></dd></div>}
-        {host?.cluster && <div><dt>K8s cluster</dt><dd>{host.cluster}</dd></div>}
-        {host?.cloud && <div><dt>Cloud</dt><dd>{host.cloud}{host.hostType ? <small>{host.hostType}</small> : null}</dd></div>}
-        {app && <div><dt>RUM sessions</dt><dd>{fmtCompact(app.sessions)}</dd></div>}
-      </dl>
-      <h3>Cost by capability</h3>
-      {byCap.length > 0 ? (
-        <table className="cb-mini"><tbody>{byCap.map(([cap, c]) => <tr key={cap}><td>{cap}</td><td className="is-num">{fmtMoney(c, cur)}</td></tr>)}</tbody></table>
-      ) : <p className="cb-muted">{t.kind === "app" ? "This application is billed under Real User Monitoring only." : "No priced usage on this host in the window."}</p>}
-      {daily.status === "loading" && <p className="cb-muted">Loading the daily trend…</p>}
-      {daily.status === "error" && <p className="cb-error" role="alert">Daily trend failed: {daily.error}</p>}
-      {daily.status === "ready" && <TrendBars days={daysFrom(daily.data, settings.rates, win.from, win.to)} currency={cur} caption={`Daily estimated spend of ${title}`} />}
-      {t.kind === "host" && (
-        <>
-          <h3>Smartscape neighbourhood</h3>
-          {hood.status === "loading" && <p className="cb-muted">Reading Smartscape…</p>}
-          {hood.status === "error" && <p className="cb-error" role="alert">Smartscape read failed: {hood.error}</p>}
-          {hood.status === "ready" && (hoodRows.length === 0 ? <p className="cb-muted">No Smartscape relationships found for this host.</p> : (
-            <ul className="cb-hood" data-testid="hood">
-              {hoodRows.filter((r) => str(r.type) !== "calls").map((r) => (
-                <li key={`${str(r.type)}:${str(r.other_type)}`}><strong>{fmtCompact(numOrUndef(r.n) ?? 0)}</strong> {NEIGHBOUR_LABEL[str(r.other_type)] ?? str(r.other_type).toLowerCase()} <small>{str(r.type).replace("_", " ")}</small></li>
-              ))}
-            </ul>
-          ))}
-        </>
-      )}
-      <h3>Open in Dynatrace</h3>
-      <ul className="cb-links">
-        {t.kind === "host" && <li><DtLink href={entityLink(type, t.id)} testId="link-entity">Host in Infrastructure &amp; Operations</DtLink></li>}
-        {t.kind === "app" && <li><DtLink href={topologyLink(t.id)} testId="link-entity">Application in Smartscape</DtLink></li>}
-        {t.kind === "host" && <li><DtLink href={topologyLink(t.id)} testId="link-topology">Smartscape topology</DtLink></li>}
-        {clusterId && <li><DtLink href={entityLink("K8S_CLUSTER", clusterId)} testId="link-k8s">Cluster {host?.cluster} in Kubernetes</DtLink></li>}
-        {k8sNode && <li><DtLink href={entityLink("K8S_NODE", str(k8sNode.sample))} testId="link-node">Kubernetes node</DtLink></li>}
-        {t.kind === "host" && entityLogsDql(t.id, host?.name) && <li><DtLink href={entityLogsLink(t.id, host?.name)} testId="link-logs">Logs for this host</DtLink></li>}
-        <li><DtLink href={notebookLink(dailyDql, `Billing usage of ${title}`)} testId="link-dql">Show the DQL in Notebooks</DtLink></li>
-        {t.kind === "host" && <li><DtLink href={intentLink({ nodeId: t.id }, "dynatrace.infraops", "view_host")} testId="link-host2">Host overview</DtLink></li>}
-      </ul>
+      <KpiStrip label="Entity summary">
+        <Kpi label="Estimated cost, this window" accent="green" kind="money" value={<span data-testid="drill-cost">{fmtMoney(cost, cur)}</span>} note="list price" />
+        {hc && <Kpi label="Cost center" accent="gold" kind="text" value={hc.costcenter.value ?? "Unassigned"} note={`${hc.costcenter.source}${hc.costcenter.rule ? ` · ${hc.costcenter.rule}` : ""}`} />}
+        {hc && <Kpi label="Product" accent="violet" kind="text" value={hc.product.value ?? "Unassigned"} note={`${hc.product.source}${hc.product.rule ? ` · ${hc.product.rule}` : ""}`} />}
+        {host?.cluster && <Kpi label="K8s cluster" accent="blue" kind="text" value={host.cluster} />}
+        {host?.cloud && <Kpi label="Cloud" accent="blue" kind="text" value={host.cloud} note={host.hostType || undefined} />}
+        {app && <Kpi label="RUM sessions" accent="blue" value={fmtCompact(app.sessions)} />}
+      </KpiStrip>
+      <div className="cb-dgrid">
+        <section className="cb-dpanel" aria-label="Cost by capability">
+          <h3>Cost by capability</h3>
+          {byCap.length > 0 ? (
+            <ul className="cb-capbars">{byCap.map(([cap, c]) => <li key={cap}><span title={cap}>{cap}</span><ShareBar share={capMax > 0 ? c / capMax : 0} /><b>{fmtMoney(c, cur)}</b></li>)}</ul>
+          ) : <p className="cb-muted">{t.kind === "app" ? "This application is billed under Real User Monitoring only." : "No priced usage on this host in the window."}</p>}
+        </section>
+        <section className="cb-dpanel" aria-label="Daily spend">
+          <h3>Daily spend</h3>
+          {daily.status === "loading" && <p className="cb-muted">Loading the daily trend…</p>}
+          {daily.status === "error" && <p className="cb-error" role="alert">Daily trend failed: {daily.error}</p>}
+          {daily.status === "ready" && <TrendBars days={daysFrom(daily.data, settings.rates, win.from, win.to)} currency={cur} height={130} caption={`Daily estimated spend of ${title}`} />}
+        </section>
+        {t.kind === "host" && (
+          <section className="cb-dpanel" aria-label="Smartscape neighbourhood">
+            <h3>Smartscape neighbourhood</h3>
+            {hood.status === "loading" && <p className="cb-muted">Reading Smartscape…</p>}
+            {hood.status === "error" && <p className="cb-error" role="alert">Smartscape read failed: {hood.error}</p>}
+            {hood.status === "ready" && (hoodRows.length === 0 ? <p className="cb-muted">No Smartscape relationships found for this host.</p> : (
+              <ul className="cb-hood" data-testid="hood">
+                {hoodRows.filter((r) => str(r.type) !== "calls").map((r) => (
+                  <li key={`${str(r.type)}:${str(r.other_type)}`}><strong>{fmtCompact(numOrUndef(r.n) ?? 0)}</strong> {NEIGHBOUR_LABEL[str(r.other_type)] ?? str(r.other_type).toLowerCase()} <small>{str(r.type).replace("_", " ")}</small></li>
+                ))}
+              </ul>
+            ))}
+          </section>
+        )}
+        <section className="cb-dpanel" aria-label="Open in Dynatrace">
+          <h3>Open in Dynatrace</h3>
+          <ul className="cb-links">
+            {t.kind === "host" && <li><DtLink href={entityLink(type, t.id)} testId="link-entity">Host in Infrastructure &amp; Operations</DtLink></li>}
+            {t.kind === "app" && <li><DtLink href={topologyLink(t.id)} testId="link-entity">Application in Smartscape</DtLink></li>}
+            {t.kind === "host" && <li><DtLink href={topologyLink(t.id)} testId="link-topology">Smartscape topology</DtLink></li>}
+            {clusterId && <li><DtLink href={entityLink("K8S_CLUSTER", clusterId)} testId="link-k8s">Cluster {host?.cluster} in Kubernetes</DtLink></li>}
+            {k8sNode && <li><DtLink href={entityLink("K8S_NODE", str(k8sNode.sample))} testId="link-node">Kubernetes node</DtLink></li>}
+            {t.kind === "host" && entityLogsDql(t.id, host?.name) && <li><DtLink href={entityLogsLink(t.id, host?.name)} testId="link-logs">Logs for this host</DtLink></li>}
+            <li><DtLink href={notebookLink(dailyDql, `Billing usage of ${title}`)} testId="link-dql">Show the DQL in Notebooks</DtLink></li>
+            {t.kind === "host" && <li><DtLink href={intentLink({ nodeId: t.id }, "dynatrace.infraops", "view_host")} testId="link-host2">Host overview</DtLink></li>}
+          </ul>
+        </section>
+        {siblings("cost center", hc?.costcenter.value, (h) => h.costcenter.value)}
+        {siblings("product", hc?.product.value, (h) => h.product.value)}
+      </div>
     </section>
   );
 }

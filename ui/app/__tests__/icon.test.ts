@@ -17,8 +17,8 @@ describe("app icon", () => {
     expect(svg).toMatch(/M24 5\.5v37/);
     expect(svg).toMatch(/gradientUnits="userSpaceOnUse"/); // a bbox gradient on the zero-width bar renders nothing
   });
-  it("version is 1.1.0 in both manifests", () => {
-    expect(cfg.app.version).toBe("1.1.0");
-    expect((JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version).toBe("1.1.0");
+  it("version is 1.2.0 in both manifests", () => {
+    expect(cfg.app.version).toBe("1.2.0");
+    expect((JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version).toBe("1.2.0");
   });
 });

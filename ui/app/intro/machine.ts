@@ -5,22 +5,19 @@ export type Stage = "start" | "play" | "done";
 export type IntroEvent = "START" | "FINISHED" | "SKIP";
 export interface IntroState { stage: Stage; reason: "finished" | "skipped" | "reduced-motion" | "disabled" | null }
 
-/** The cuts of the intro, in order. `at` is ms after the gesture. The number and everything after it wait for the real spend. */
+/** The beats of the intro, in order. `at` is ms after the gesture. The count and everything after it wait for the real spend. */
 export const BEATS = [
-  { name: "dollar", at: 0 },     // giant $ slams in, thump
-  { name: "cascade", at: 650 },  // coins rain, digits scramble
-  { name: "number", at: 1700 },  // the real spend slams in, cha-ching
-  { name: "wordmark", at: 2900 },// DynaSpend hit
-  { name: "mark", at: 3800 },    // Dynatrace mark, final bass hit
-  { name: "exit", at: 5000 },    // wipe out
+  { name: "meter", at: 0 },      // the ruled meter draws across; a low pad swells
+  { name: "count", at: 300 },    // the real period spend counts up as the bar fills
+  { name: "land", at: 1900 },    // the figure has landed: two-note chime
+  { name: "mark", at: 2400 },    // DynaSpend wordmark and Dynatrace mark
+  { name: "exit", at: 3350 },    // wipe into the app
 ] as const;
 export type BeatName = (typeof BEATS)[number]["name"];
-export const FIRST_GATED = BEATS.findIndex((b) => b.name === "number");
-export const END_MS = 5500;
-/** Hard ceiling on flashes: no two flashes closer than this, so at most 3 per second. */
-export const MIN_FLASH_GAP_MS = 340;
-/** Beats that fire a full-screen flash. */
-export const FLASH_BEATS: readonly BeatName[] = ["dollar", "number", "wordmark", "mark"];
+export const FIRST_GATED = BEATS.findIndex((b) => b.name === "count");
+/** How long the count takes, in ms (count beat to land beat). */
+export const COUNT_MS = BEATS[2].at - BEATS[1].at;
+export const END_MS = 3850;
 
 export function initialIntro(o: { reducedMotion: boolean; disabled: boolean }): IntroState {
   if (o.disabled) return { stage: "done", reason: "disabled" };
@@ -40,13 +37,5 @@ export function prefersReducedMotion(): boolean {
   try { return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
 }
 
-/** Digits of `text` that are still scrambled `p` (0..1) of the way through the resolve; resolves left to right. */
-export function scramble(text: string, p: number, rnd: () => number = Math.random): string {
-  const digits = [...text].filter((c) => c >= "0" && c <= "9").length;
-  const keep = Math.floor(Math.min(Math.max(p, 0), 1) * digits);
-  let seen = 0;
-  return [...text].map((c) => {
-    if (c < "0" || c > "9") return c;
-    return seen++ < keep ? c : String(Math.floor(rnd() * 10));
-  }).join("");
-}
+/** Smooth deceleration for the count: fast start, gentle landing. `p` is clamped to 0..1. */
+export const easeOut = (p: number): number => 1 - (1 - Math.min(Math.max(p, 0), 1)) ** 3;
