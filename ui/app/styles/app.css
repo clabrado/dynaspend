@@ -254,6 +254,11 @@ input[type="number"], input[type="date"], input[type="text"], input:not([type]) 
 .cb-setup, .cb-banner, .cb-access { margin: 0 0 var(--gap); }
 .cb-setup { border-left: 3px solid var(--ds-gold); }
 .cb-banner { border-left: 3px solid var(--ds-amber); background: linear-gradient(90deg, rgba(255, 162, 74, .09), var(--ds-panel) 40%); }
+.cb-banner-compact { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 8px 14px; }
+.cb-banner-compact p { margin: 0; font-size: 13px; color: var(--ds-fg); line-height: 1.4; }
+.cb-banner-compact strong { color: var(--ds-amber); font-variant-numeric: tabular-nums; }
+.cb-banner-compact details { margin: 0; }
+.cb-banner-compact summary { cursor: pointer; font-size: 13px; color: var(--ds-cyan); }
 .cb-banner h2, .cb-setup h2, .cb-access h2 { text-transform: none; letter-spacing: 0; font-size: 17px; color: var(--ds-fg); flex: none; margin: 0 0 6px; }
 .cb-access { border-left: 3px solid var(--ds-coral); }
 .cb-banner pre { margin: 8px 0; padding: 10px 12px; background: rgba(5, 10, 28, .85); border: 1px solid var(--ds-line); border-radius: 10px; overflow: auto; max-height: 200px; font-size: 12px; font-family: var(--ds-mono); }
@@ -351,13 +356,17 @@ h3 { margin: 14px 0 8px; }
 .cb-recs ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 4px var(--gap); }
 .cb-rec { margin: 0 0 8px; }
 
-/* Overview lower grid. Wide: two columns (ledger + recommendations | capabilities + query apps), the last panel of each stretches.
+/* Overview lower grid. Wide: two columns (ledger + recommendations | capabilities + query apps).
+   The capability table takes leftover height; the query-apps panel stays content-sized so a short table is not stretched into empty space.
    Under 1500 px the columns dissolve into a grid: ledger beside capabilities, then the query apps and recommendations full width. */
 .cb-ov { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; }
 .cb-ov-l, .cb-ov-r { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .cb-ov-l > div, .cb-ov-r > div { min-width: 0; display: flex; flex-direction: column; }
-.cb-ov-l > div > section, .cb-ov-r > div > section { flex: 1; }
-.cb-ov-l > div:last-child, .cb-ov-r > div:last-child { flex: 1; }
+.cb-ov-l > div > section, .cb-ov-r > .cb-ov-caps > section { flex: 1; }
+.cb-ov-l > div:last-child { flex: 1; }
+.cb-ov-r > .cb-ov-caps { flex: 1 1 auto; }
+.cb-ov-r > .cb-ov-apps { flex: 0 0 auto; }
+.cb-ov-r > .cb-ov-apps > section { flex: 0 0 auto; }
 .cb-ov-recs .cb-recs ul { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1499px) {
   .cb-ov { grid-template-areas: "ledger caps" "apps apps" "recs recs"; }

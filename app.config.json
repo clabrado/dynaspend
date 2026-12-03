@@ -2,7 +2,7 @@
   "$schema": "./.dt-app/app.config.schema.json",
   "app": {
     "name": "DynaSpend",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "description": "DPS spend by capability, cost center and entity, with commit forecast",
     "id": "my.dynaspend",
     "icon": "./ui/assets/icon/dynaspend.svg",

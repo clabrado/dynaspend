@@ -15,12 +15,12 @@ vi.mock("../data/stateClient", () => ({ get settingsStore() { return h.store; } 
 const { App } = await import("../App");
 
 const HOST = "HOST-AAAAAAAAAAAAAAAA";
-function billing(d: string, o: { hosts?: Row[]; cc?: string } = {}): Row[] | Error {
+function billing(d: string, o: { hosts?: Row[]; cc?: string; product?: string } = {}): Row[] | Error {
   if (d.startsWith("fetch dt.system.events, from: now()")) return [{ "event.type": "Full-Stack Monitoring", first_event: "2026-10-04T19:45:00Z", last_event: "2026-12-02T20:00:00Z" }];
   if (d.startsWith("smartscapeNodes HOST")) return o.hosts ?? [{ id: HOST, name: "alpha", "dt.cost.costcenter": "team-x", "dt.cost.product": "prod-y" }];
   if (d.startsWith("smartscapeNodes K8S")) return [];
   if (d.includes("by: {event.type, host, app, dtapp, cc}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", cc: o.cc ?? "not-allowlisted", usage: 10000 }];
-  if (d.includes("by: {event.type, host, app, dtapp, product}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", product: "not-allowlisted", usage: 10000 }];
+  if (d.includes("by: {event.type, host, app, dtapp, product}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", product: o.product ?? "not-allowlisted", usage: 10000 }];
   if (d.includes("by: {event.type, host, app, dtapp}")) return [{ "event.type": "Full-Stack Monitoring", host: HOST, app: "", dtapp: "", usage: 10000 }];
   if (d.includes("by: {event.type, day}")) return [{ "event.type": "Full-Stack Monitoring", day: "2026-12-01T00:00:00Z", usage: 10000 }];
   if (d.includes("summarize usage = sum(toDouble(usage)), events")) return [{ "event.type": "Full-Stack Monitoring", usage: 10000 }];
@@ -70,13 +70,14 @@ describe("App", () => {
     h.answer = (d) => billing(d);
     render(<App />);
     const banner = await screen.findByTestId("allowlist-banner");
-    expect(banner.textContent).toContain("not-allowlisted");
+    expect(banner.textContent).toMatch(/pre-allow-list \(historical\)/);
+    fireEvent.click(screen.getByText("Names and JSON"));
     expect(screen.getByTestId("allowlist-json").textContent).toContain("team-x");
     expect(screen.getByTestId("allowlist-json").textContent).toContain("prod-y");
     expect(screen.getByTestId("discovery").textContent).toMatch(/Discovered 1 billing event types, 1 hosts/);
     const rows = await screen.findAllByTestId("ledger-table-row");
     expect(rows[0].textContent).toContain("team-x");
-    expect(rows[0].textContent).toContain("Entity (pending allow list)");
+    expect(rows[0].textContent).toContain("Pre-allow-list (historical)");
   });
   it("no cost centers anywhere: the ledger falls back and says which dimension and why", async () => {
     h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
@@ -108,6 +109,33 @@ describe("App", () => {
     render(<App />);
     expect((await screen.findByTestId("no-billing")).textContent).toContain("No billing usage events");
   });
+  it("intro spend figure equals the overview total for the same period", async () => {
+    window.history.pushState({}, "", "/");
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = (d) => billing(d);
+    render(<App />);
+    fireEvent.click(await screen.findByTestId("intro-go"));
+    const fig = await screen.findByTestId("spend-figure");
+    await waitFor(() => expect(fig.textContent).toMatch(/\$/), { timeout: 4000 });
+    await waitFor(() => expect(fig.textContent).toBe("$100.00"), { timeout: 4000 });
+    const introFigure = fig.textContent;
+    fireEvent.click(screen.getByTestId("intro-skip"));
+    expect((await screen.findByTestId("kpi-spend")).textContent).toContain(introFigure);
+  });
+  it("a billed cost-center key is labelled billed, not from host", async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = (d) => billing(d, { cc: "team-x", product: "prod-y" });
+    render(<App />);
+    const rows = await screen.findAllByTestId("ledger-table-row");
+    expect(rows[0].textContent).toContain("team-x");
+    expect(rows[0].textContent).toMatch(/Billed/);
+    expect(rows[0].textContent).not.toMatch(/pre-allow-list|from host|pending allow list/i);
+    expect(screen.queryByTestId("allowlist-banner")).toBeNull();
+    fireEvent.click(screen.getByTestId("tab-costcenters"));
+    const table = await screen.findByTestId("costcenter-table");
+    expect(table.textContent).toMatch(/billed/i);
+    expect(table.textContent).not.toMatch(/pre-allow-list \(historical\)/);
+  });
   it("changing the period re-runs the queries, and an empty capability shows an empty state", async () => {
     h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
     const seen: string[] = [];
@@ -134,9 +162,9 @@ describe("Cost centers and Products tabs", () => {
     fireEvent.click(screen.getByTestId("tab-costcenters"));
     const table = await screen.findByTestId("costcenter-table");
     expect(table.textContent).toMatch(/team-x/);
-    expect(table.textContent).toMatch(/from host — pending allow list/);
-    expect(screen.getByTestId("source-legend").textContent).toMatch(/pending allow list/);
-    expect(screen.getByTestId("kpi-allow").textContent).toMatch(/pending/);
+    expect(table.textContent).toMatch(/pre-allow-list \(historical\)/);
+    expect(screen.getByTestId("source-legend").textContent).toMatch(/pre-allow-list \(historical\)/);
+    expect(screen.getByTestId("kpi-allow").textContent).toMatch(/historical/);
     const total = screen.getByTestId("groups-total-value").textContent;
     fireEvent.click(screen.getByTestId("tab-overview"));
     expect((await screen.findByTestId("kpi-spend")).textContent).toContain((total ?? "").replace("Total ", ""));

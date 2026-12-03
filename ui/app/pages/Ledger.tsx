@@ -8,6 +8,7 @@ import { Segmented, Switch } from "../ui/Toggle";
 import { SortableTable, type Column } from "../ui/SortableTable";
 import { ShareBar } from "../ui/charts";
 import type { Ctx } from "./types";
+import { SOURCE_LABEL } from "../data/breakdown";
 
 type Line = LedgerRow & { pool?: boolean };
 
@@ -31,7 +32,7 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
   const cols: Column<Line>[] = [
     { key: "name", label: "Charge to", sort: (r) => r.label, render: (r) => <span className={r.pool ? "cb-pool" : isUnallocatedKey(r.key) ? "cb-unalloc" : undefined}>{r.label}</span>, width: "26%" },
     { key: "source", label: "Allocation source", sort: (r) => (r.pool ? "Shared" : r.source), render: (r) => (
-      <span className="cb-src" data-src={r.pool ? "Shared" : r.source}>{r.pool ? "Shared pool" : r.source}{r.rule ? <small title={r.rule}>{r.rule}</small> : null}</span>), width: "22%" },
+      <span className="cb-src" data-src={r.pool ? "Shared" : r.source}>{r.pool ? "Shared pool" : (SOURCE_LABEL[r.source] ?? r.source)}{r.rule ? <small title={r.rule}>{r.rule}</small> : null}</span>), width: "22%" },
     { key: "direct", label: "Direct", sort: (r) => r.cost, align: "right", render: (r) => fmtMoney(r.cost, cur) },
     ...(ctx.split ? [{ key: "shared", label: "+ Shared", sort: (r: Line) => r.sharedShare, align: "right" as const, render: (r: Line) => fmtMoney(r.sharedShare, cur) }] : []),
     { key: "total", label: "Total", sort: (r) => r.total, align: "right", render: (r) => <strong>{fmtMoney(r.total, cur)}</strong> },

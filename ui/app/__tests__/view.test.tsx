@@ -63,7 +63,9 @@ describe("AllowlistBanner", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("blocked")) }, configurable: true });
     render(<AllowlistBanner need={need} currency="USD" />);
     expect(JSON.parse(screen.getByTestId("allowlist-json").textContent)).toEqual({ costcenters: { values: [{ key: "cc-a" }] }, products: { values: [{ key: "p-a" }] } });
-    expect(screen.getByTestId("allowlist-banner").textContent).toMatch(/not retroactive/);
+    expect(screen.getByTestId("allowlist-banner").textContent).toMatch(/pre-allow-list \(historical\)/);
+    fireEvent.click(screen.getByText("Names and JSON"));
+    expect(screen.getByTestId("allowlist-json")).toBeTruthy();
     fireEvent.click(screen.getByTestId("allowlist-copy"));
     expect(await screen.findByText(/blocked the clipboard/)).toBeTruthy();
   });

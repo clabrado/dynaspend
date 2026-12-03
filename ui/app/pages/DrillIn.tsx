@@ -14,6 +14,7 @@ import { ShareBar, TrendBars } from "../ui/charts";
 import { Kpi, KpiStrip } from "../ui/Kpi";
 import type { HostCost } from "../data/allocation";
 import type { Ctx } from "./types";
+import { SOURCE_LABEL } from "../data/breakdown";
 
 const NEIGHBOUR_LABEL: Record<string, string> = {
   PROCESS: "processes", CONTAINER: "containers", SERVICE: "services", K8S_NODE: "Kubernetes node", DISK: "disks", NETWORK_INTERFACE: "network interfaces",
@@ -78,8 +79,8 @@ export function DrillIn({ ctx, back }: { ctx: Ctx; back?: { label: string; onCli
       </div>
       <KpiStrip label="Entity summary">
         <Kpi label="Estimated cost, this window" accent="green" kind="money" value={<span data-testid="drill-cost">{fmtMoney(cost, cur)}</span>} note="list price" />
-        {hc && <Kpi label="Cost center" accent="gold" kind="text" value={hc.costcenter.value ?? "Unassigned"} note={`${hc.costcenter.source}${hc.costcenter.rule ? ` · ${hc.costcenter.rule}` : ""}`} />}
-        {hc && <Kpi label="Product" accent="violet" kind="text" value={hc.product.value ?? "Unassigned"} note={`${hc.product.source}${hc.product.rule ? ` · ${hc.product.rule}` : ""}`} />}
+        {hc && <Kpi label="Cost center" accent="gold" kind="text" value={hc.costcenter.value ?? "Unassigned"} note={`${SOURCE_LABEL[hc.costcenter.source] ?? hc.costcenter.source}${hc.costcenter.rule ? ` · ${hc.costcenter.rule}` : ""}`} />}
+        {hc && <Kpi label="Product" accent="violet" kind="text" value={hc.product.value ?? "Unassigned"} note={`${SOURCE_LABEL[hc.product.source] ?? hc.product.source}${hc.product.rule ? ` · ${hc.product.rule}` : ""}`} />}
         {host?.cluster && <Kpi label="K8s cluster" accent="blue" kind="text" value={host.cluster} />}
         {host?.cloud && <Kpi label="Cloud" accent="blue" kind="text" value={host.cloud} note={host.hostType || undefined} />}
         {app && <Kpi label="RUM sessions" accent="blue" value={fmtCompact(app.sessions)} />}

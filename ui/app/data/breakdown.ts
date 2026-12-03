@@ -57,7 +57,7 @@ export interface Breakdown {
 }
 
 export const SOURCE_LABEL: Record<AllocSource, string> = {
-  Billed: "Billed", "Entity (pending allow list)": "From host, pending allow list", Smartscape: "Smartscape", "Host tag": "Host tag",
+  Billed: "Billed", "Entity (pending allow list)": "Pre-allow-list (historical)", Smartscape: "Smartscape", "Host tag": "Host tag",
   "Not allow-listed": "Not allow-listed", Unassigned: "Unassigned",
 };
 

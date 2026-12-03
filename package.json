@@ -1,6 +1,6 @@
 {
   "name": "my-dynaspend",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "DynaSpend: live Dynatrace Platform Subscription spend by capability, cost center and entity, commit burn-down forecast, recommendations",
   "scripts": {
@@ -25,7 +25,7 @@
     "@dynatrace-sdk/client-classic-environment-v2": "^11.0.0",
     "@dynatrace-sdk/client-davis-copilot": "^2.1.1",
     "@dynatrace-sdk/client-query": "^1.29.0",
-    "@dynatrace-sdk/client-state": "^1.2.0",
+    "@dynatrace-sdk/client-state": "^1.2.1",
     "@dynatrace-sdk/navigation": "^2.3.2",
     "@dynatrace/strato-components": "^3.13.0",
     "react": "^18.3.1",

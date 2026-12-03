@@ -45,7 +45,7 @@ export function breakdownLines(b: Breakdown): Line[] {
 const dayPoints = (days: readonly string[], daily: readonly number[]): DayPoint[] => days.map((day, i) => ({ day, cost: daily[i] ?? 0, byCapability: {} }));
 
 function SourceBadge({ r }: { r: Pick<GroupRow, "pending" | "source" | "sourceLabel" | "rule"> }) {
-  if (r.pending) return <span className="cb-pend" title={r.rule ? `Value set by ${r.rule}` : "The bill says not-allowlisted; the value is the one the host carries."}>from host — pending allow list</span>;
+  if (r.pending) return <span className="cb-pend" title={r.rule ? `Value set by ${r.rule}` : "Billed as not-allowlisted (pre-allow-list, historical); the value is the one the host carries."}>pre-allow-list (historical)</span>;
   if (r.source === "Billed") return <span className="cb-billed" title="The billing event carries this value">billed</span>;
   return <span className="cb-other">{r.sourceLabel.toLowerCase()}</span>;
 }
@@ -95,10 +95,10 @@ function GroupList({ ctx, kind, b, onOpen }: { ctx: Ctx; kind: GroupKind; b: Bre
       <AllowlistBanner need={need} currency={cur} />
       <KpiStrip label={`${copy.Many} summary`}>
         <Kpi label="Allocated spend" accent="green" kind="money" value={fmtMoney(b.allocated, cur)} note={`${b.total > 0 ? fmtPct(b.allocated / b.total, 0) : "0%"} of ${fmtMoney(b.total, cur)} this period`} testId="kpi-allocated" />
-        <Kpi label={copy.Many} accent="blue" value={String(b.rows.length)} note={b.pendingSpend > 0 ? `${b.rows.filter((r) => r.pending).length} named from hosts, pending allow list` : "all named by the bill"} testId="kpi-count" />
+        <Kpi label={copy.Many} accent="blue" value={String(b.rows.length)} note={b.pendingSpend > 0 ? `${b.rows.filter((r) => r.pending).length} named from hosts, pre-allow-list (historical)` : "all named by the bill"} testId="kpi-count" />
         <Kpi label={`Top ${copy.one}`} accent="gold" kind="text" value={b.top ? b.top.label : "none"} note={b.top ? `${fmtMoney(b.top.cost, cur)} · ${fmtPct(b.top.share)} of spend` : "no allocated spend"} testId="kpi-top" />
         <Kpi label="Unallocated" accent="coral" value={fmtPct(b.unallocatedShare)} note={`${fmtMoney(b.shared, cur)} shared platform · ${fmtMoney(b.notAllowlisted + b.unassigned, cur)} unassigned`} testId="kpi-unalloc" />
-        <Kpi label="Allow list" accent={need.anyNotAllowlisted ? "amber" : "green"} kind="text" value={need.anyNotAllowlisted ? `${pendingNames} name${pendingNames === 1 ? "" : "s"} pending` : "Nothing pending"}
+        <Kpi label="Allow list" accent={need.anyNotAllowlisted ? "amber" : "green"} kind="text" value={need.anyNotAllowlisted ? `${pendingNames} historical` : "Nothing pending"}
           note={need.anyNotAllowlisted ? `${fmtMoney(b.pendingSpend, cur)} placed from host values` : "every billed value is on the list"} testId="kpi-allow" />
       </KpiStrip>
 
@@ -116,7 +116,7 @@ function GroupList({ ctx, kind, b, onOpen }: { ctx: Ctx; kind: GroupKind; b: Bre
           <div className="cb-panel-head"><h2>{copy.Many} · line items</h2><span className="cb-muted">Click a row to drill in</span></div>
           <div className="cb-legend" data-testid="source-legend">
             <span><i className="cb-dot" style={{ ["--dot" as string]: "var(--ds-green)" }} />billed: the bill carries the name</span>
-            <span><i className="cb-dot" style={{ ["--dot" as string]: "var(--ds-amber)" }} />from host — pending allow list: the bill says "not-allowlisted"; the host's own value is used</span>
+            <span><i className="cb-dot" style={{ ["--dot" as string]: "var(--ds-amber)" }} />pre-allow-list (historical): the bill says "not-allowlisted"; the host's own value is used</span>
             <span><i className="cb-dot" style={{ ["--dot" as string]: "#3A4A73" }} />shared platform: spend with no host</span>
           </div>
           {b.rows.length === 0 && <p className="cb-empty" data-testid="groups-empty">No {copy.one} value was found on any billed host in this window. Set {copy.field} on the hosts, then add the names to the allow list.</p>}
@@ -183,7 +183,7 @@ function GroupDrill({ ctx, kind, b, row, color, onBack }: { ctx: Ctx; kind: Grou
           <Kpi label={copy.Other} accent="violet" value={String(row.others.length)} note={row.others[0] ? `largest ${row.others[0].name}` : "none"} />
           <Kpi label="Top capability" accent="gold" kind="text" value={row.topCapability ? shortCap(row.topCapability) : "none"} note={row.topCapability ? fmtMoney(row.byCapability[row.topCapability] ?? 0, cur) : ""} />
         </KpiStrip>
-        {row.pending && <p className="cb-fallback" data-testid="group-pending-note">This name comes from the hosts: the bill says "not-allowlisted". Add "{row.label}" to the allow list and new usage is billed under it.{row.rule ? ` Set by ${row.rule}.` : ""}</p>}
+        {row.pending && <p className="cb-fallback" data-testid="group-pending-note">This name comes from the hosts: the bill says "not-allowlisted" (pre-allow-list, historical usage). New usage is billed under it once the name is on the allow list.{row.rule ? ` Set by ${row.rule}.` : ""}</p>}
       </section>
 
       <div className="cb-gcols">
