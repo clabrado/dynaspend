@@ -4,6 +4,8 @@ import type { PeriodWindow } from "../data/period";
 import type { Settings } from "../data/settings";
 import type { EnrichmentRule } from "../data/rules";
 import type { View } from "../data/view";
+import type { SpendFilter } from "../data/filter";
+import type { ChangeSet } from "../data/delta";
 
 export type Target = { kind: "host" | "app"; id: string };
 /** The cost center or product whose drill page is open. */
@@ -25,4 +27,8 @@ export interface Ctx {
   select: (t: Target | null) => void;
   group: GroupSel | null;
   setGroup: (g: GroupSel | null) => void;
+  filter: SpendFilter;
+  setFilter: (f: SpendFilter) => void;
+  changes: ChangeSet;
+  periodLabel: string;
 }

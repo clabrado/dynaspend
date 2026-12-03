@@ -70,8 +70,9 @@ describe("App", () => {
     h.answer = (d) => billing(d);
     render(<App />);
     const banner = await screen.findByTestId("allowlist-banner");
-    expect(banner.textContent).toMatch(/pre-allow-list \(historical\)/);
-    fireEvent.click(screen.getByText("Names and JSON"));
+    expect(banner.textContent).toMatch(/not retagged/);
+    expect(banner.textContent).toMatch(/may still need to be added/);
+    fireEvent.click(screen.getByText(/Names and JSON/));
     expect(screen.getByTestId("allowlist-json").textContent).toContain("team-x");
     expect(screen.getByTestId("allowlist-json").textContent).toContain("prod-y");
     expect(screen.getByTestId("discovery").textContent).toMatch(/Discovered 1 billing event types, 1 hosts/);
@@ -144,7 +145,7 @@ describe("App", () => {
     await screen.findByTestId("ledger");
     const before = seen.filter((q) => q.includes("by: {event.type, host, app")).length;
     fireEvent.click(screen.getByTestId("period-1d"));
-    await waitFor(() => expect(seen.filter((q) => q.includes("by: {event.type, host, app")).length).toBe(before + 3));
+    await waitFor(() => expect(seen.filter((q) => q.includes("by: {event.type, host, app")).length).toBe(before + 6));
     expect(await screen.findByTestId("queryapp-table")).toBeTruthy();
     expect(screen.getByText("No query usage in this window.")).toBeTruthy();
   });
@@ -197,5 +198,56 @@ describe("Cost centers and Products tabs", () => {
     fireEvent.click(screen.getByTestId("tab-costcenters"));
     const table = await screen.findByTestId("costcenter-table");
     expect(table.textContent).toMatch(/not measured/);
+  });
+});
+
+describe("filters, export and admin insights", () => {
+  const HOST2 = "HOST-BBBBBBBBBBBBBBBB";
+  const two = (d: string) => {
+    if (d.startsWith("smartscapeNodes HOST")) return [
+      { id: HOST, name: "alpha", "dt.cost.costcenter": "team-x", "dt.cost.product": "prod-y" },
+      { id: HOST2, name: "beta", "dt.cost.costcenter": "team-z", "dt.cost.product": "prod-y" },
+      { id: "HOST-CCCCCCCCCCCCCCCC", name: "gamma" },
+    ];
+    const row = (host: string, cc: string, usage: number) => ({ "event.type": "Full-Stack Monitoring", host, app: "", dtapp: "", cc, product: "prod-y", usage });
+    if (d.includes("by: {event.type, host, app, dtapp, cc}")) return [row(HOST, "team-x", 10000), row(HOST2, "team-z", 5000)];
+    if (d.includes("by: {event.type, host, app, dtapp, product}")) return [row(HOST, "team-x", 10000), row(HOST2, "team-z", 5000)];
+    if (d.includes("by: {event.type, host, app, dtapp}")) return [row(HOST, "team-x", 10000), row(HOST2, "team-z", 5000)];
+    if (d.includes("summarize usage = sum(toDouble(usage)), events")) return [{ "event.type": "Full-Stack Monitoring", usage: 15000 }];
+    if (d.includes("by: {event.type, day}")) return [{ "event.type": "Full-Stack Monitoring", day: "2026-12-01T00:00:00Z", usage: 15000 }];
+    return billing(d, { cc: "team-x", product: "prod-y" });
+  };
+  const ready = async () => {
+    h.store = makeStore(memState(JSON.stringify({ ...defaultSettings(), example: false, setupDone: true })), null);
+    h.answer = two;
+    render(<App />);
+    await screen.findByTestId("ledger");
+  };
+  it("applies a cost-center filter to the ledger and KPIs, then clears it in one click", async () => {
+    await ready();
+    const before = (await screen.findByTestId("kpi-spend")).textContent;
+    expect(screen.getByTestId("ledger-table").textContent).toMatch(/team-x/);
+    expect(screen.getByTestId("ledger-table").textContent).toMatch(/team-z/);
+    fireEvent.change(screen.getByTestId("filter-costcenter"), { target: { value: "team-z" } });
+    await waitFor(() => expect(screen.getByTestId("kpi-spend").textContent).not.toBe(before));
+    expect(screen.getByTestId("ledger-table").textContent).toMatch(/team-z/);
+    expect(screen.getByTestId("ledger-table").textContent).not.toMatch(/team-x/);
+    fireEvent.click(screen.getByTestId("filter-clear"));
+    await waitFor(() => expect(screen.getByTestId("kpi-spend").textContent).toBe(before));
+    expect(screen.getByTestId("ledger-table").textContent).toMatch(/team-x/);
+  });
+  it("exports the ledger, links entity names, and offers a chargeback summary on the cost-center drill", async () => {
+    await ready();
+    expect(screen.getAllByTestId("table-export").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("admin-insights")).toBeTruthy();
+    expect(screen.getByTestId("admin-untagged").textContent).toMatch(/gamma/);
+    fireEvent.click(screen.getByTestId("tab-entities"));
+    expect(await screen.findByTestId("entity-link-HOST-AAAAAAAAAAAAAAAA-na")).toBeTruthy();
+    expect(screen.getByTestId("entity-tools")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("tab-costcenters"));
+    const rows = await screen.findAllByTestId("costcenter-table-row");
+    fireEvent.click(rows.find((r) => r.textContent?.includes("team-x")) ?? rows[0]);
+    expect(await screen.findByTestId("chargeback-export")).toBeTruthy();
+    expect(screen.getByTestId("group-entity-table").querySelector("[data-testid^='entity-link-']")).toBeTruthy();
   });
 });

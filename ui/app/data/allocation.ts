@@ -148,6 +148,8 @@ export interface LedgerInput {
   rates: RateTable;
   dimension: Dimension;
   proportionalShared: boolean;
+  /** Names already seen as billed keys in this window (allow-listed now). */
+  listed?: { costcenters: ReadonlySet<string>; products: ReadonlySet<string> };
 }
 
 const KEY_NOT_ALLOW = "\u0000not-allowlisted";
@@ -157,14 +159,23 @@ const blankHost = (id: string): HostInfo => ({ id, name: id, tags: {}, costcente
 
 interface Keyed { key: string; label: string; source: AllocSource; rule?: string; hint?: string }
 
-function dimensionKey(dim: Dimension, host: HostInfo, row: EntityRow, rules: readonly EnrichmentRule[]): Keyed {
+function dimensionKey(dim: Dimension, host: HostInfo, row: EntityRow, rules: readonly EnrichmentRule[], listed?: LedgerInput["listed"]): Keyed {
   switch (dim.kind) {
     case "costcenter":
     case "product": {
       const field: CostField = dim.kind === "costcenter" ? "dt.cost.costcenter" : "dt.cost.product";
       const billed = dim.kind === "costcenter" ? row.cc : row.product;
       const r = resolveCostField(field, billed, host, rules);
-      if (r.value) return { key: r.value, label: r.value, source: r.source, rule: r.rule, hint: billed === NOT_ALLOWLISTED ? `Billed as "${NOT_ALLOWLISTED}". Add "${r.value}" to the allow list (Account Management > Subscription > Cost management > Cost allocation).` : undefined };
+      if (r.value) {
+        let hint: string | undefined;
+        if (billed === NOT_ALLOWLISTED) {
+          const already = (dim.kind === "costcenter" ? listed?.costcenters : listed?.products)?.has(r.value);
+          hint = already
+            ? `Billed as "${NOT_ALLOWLISTED}". This usage of "${r.value}" was recorded before the name was allow-listed. Already-written billing events are not retagged, and Account Management cost reports do not recompute that history.`
+            : `Billed as "${NOT_ALLOWLISTED}". Add "${r.value}" to the allow list (Account Management > Subscription > Cost management > Cost allocation).`;
+        }
+        return { key: r.value, label: r.value, source: r.source, rule: r.rule, hint };
+      }
       return r.source === "Not allow-listed" ? { key: KEY_NOT_ALLOW, label: "Not allow-listed", source: "Not allow-listed", hint: r.note } : { key: KEY_UNASSIGNED, label: "Unassigned", source: "Unassigned" };
     }
     case "cluster": return host.cluster ? { key: host.cluster, label: host.cluster, source: "Smartscape" } : { key: KEY_UNASSIGNED, label: "Unassigned", source: "Unassigned" };
@@ -205,7 +216,7 @@ export function buildLedger(input: LedgerInput): Ledger {
       if (isCostDim && billed === NOT_ALLOWLISTED) return { k: { key: KEY_NOT_ALLOW, label: "Not allow-listed", source: "Not allow-listed" }, host };
       return null;
     }
-    return { k: dimensionKey(dimension, host, r, rules), host };
+    return { k: dimensionKey(dimension, host, r, rules, input.listed), host };
   };
 
   for (const r of entityRows) {
@@ -268,10 +279,29 @@ export function resolveDimension(requestedId: string, choices: readonly Dimensio
   return { used, requested, fellBack: used.id !== requested.id, reason: used.id === requested.id ? null : `No ${what} (dt.cost.${requested.dim.kind === "costcenter" ? "costcenter" : "product"}) value was found on any billed entity in this window, so the ledger charges back by ${used.label.toLowerCase()} instead.` };
 }
 
-/** Names that need to be on the account allow lists: the values billed events say "not-allowlisted" for, as the entities carry them. */
-export interface AllowlistNeed { costcenters: string[]; products: string[]; spend: number; unnamedSpend: number; anyNotAllowlisted: boolean }
+/** Names seen as a real billed dt.cost.* value (not "not-allowlisted") in this window: treated as currently allow-listed. */
+export function billedKeys(ccRows: readonly EntityRow[], productRows: readonly EntityRow[]): { costcenters: Set<string>; products: Set<string> } {
+  const costcenters = new Set<string>(), products = new Set<string>();
+  for (const r of ccRows) if (isBilledValue(r.cc)) costcenters.add(r.cc);
+  for (const r of productRows) if (isBilledValue(r.product)) products.add(r.product);
+  return { costcenters, products };
+}
+
+/** Names behind not-allowlisted spend, split into those still missing from the list vs those already seen as billed keys. */
+export interface AllowlistNeed {
+  /** Names that have not yet appeared as a billed key and may still need adding to the allow list. */
+  costcenters: string[];
+  products: string[];
+  /** Names already seen as billed keys; remaining not-allowlisted spend under them is historical. */
+  listedCostcenters: string[];
+  listedProducts: string[];
+  spend: number;
+  unnamedSpend: number;
+  anyNotAllowlisted: boolean;
+}
 
 export function allowlistNeed(ccRows: readonly EntityRow[], productRows: readonly EntityRow[], hosts: ReadonlyMap<string, HostInfo>, rates: RateTable): AllowlistNeed {
+  const listed = billedKeys(ccRows, productRows);
   const cc = new Set<string>(), pr = new Set<string>();
   // The two fields come from two separate queries, so their spend is measured apart. `spend` is the larger of the two (the
   // same dollars can be behind both); summing would count a host's usage twice.
@@ -293,7 +323,14 @@ export function allowlistNeed(ccRows: readonly EntityRow[], productRows: readonl
     if (b) pr.add(b); else prUnnamed += c;
   }
   const spend = Math.max(ccSpend, prSpend);
-  return { costcenters: [...cc].sort(), products: [...pr].sort(), spend, unnamedSpend: Math.max(ccUnnamed, prUnnamed), anyNotAllowlisted: spend > 0 };
+  const split = (names: Set<string>, listedSet: Set<string>) => {
+    const missing = [...names].filter((n) => !listedSet.has(n)).sort();
+    const already = [...names].filter((n) => listedSet.has(n)).sort();
+    return { missing, already };
+  };
+  const ccs = split(cc, listed.costcenters);
+  const prs = split(pr, listed.products);
+  return { costcenters: ccs.missing, products: prs.missing, listedCostcenters: ccs.already, listedProducts: prs.already, spend, unnamedSpend: Math.max(ccUnnamed, prUnnamed), anyNotAllowlisted: spend > 0 };
 }
 
 /** The JSON body shape the seeding tool uses for the Account Management cost allocation allow lists. */

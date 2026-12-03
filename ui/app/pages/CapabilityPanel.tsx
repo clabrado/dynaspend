@@ -4,10 +4,21 @@ import { SortableTable, type Column } from "../ui/SortableTable";
 import { ShareBar } from "../ui/charts";
 import type { CapabilityRow, QueryAppRow } from "../data/model";
 import type { Ctx } from "./types";
+import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
+import { AppName } from "../ui/EntityName";
+import { baseTotalsDql, entityDql } from "../data/dql";
+import { notebookLink } from "../data/deepLinks";
 
 export function CapabilityPanel({ ctx }: { ctx: Ctx }) {
   const { view, settings } = ctx;
   const cur = settings.currency;
+  const capExport: ExportCol<CapabilityRow>[] = [
+    { key: "cap", label: "Capability", value: (r) => r.capability },
+    { key: "usage", label: "Usage", value: (r) => r.native },
+    { key: "unit", label: "Unit", value: (r) => r.unit },
+    { key: "cost", label: "Est. cost", value: (r) => r.cost },
+    { key: "share", label: "Share", value: (r) => r.share },
+  ];
   const cols: Column<CapabilityRow>[] = [
     { key: "cap", label: "Capability", sort: (r) => r.capability, render: (r) => r.capability, width: "40%" },
     { key: "usage", label: "Usage", sort: (r) => r.native, align: "right", render: (r) => <>{fmtCompact(r.native)} <small className="cb-unit">{r.unit}</small></> },
@@ -16,8 +27,11 @@ export function CapabilityPanel({ ctx }: { ctx: Ctx }) {
   ];
   return (
     <section className="cb-caps" aria-label="Spend by capability" data-testid="caps">
-      <h2>Spend by capability</h2>
-      <SortableTable caption="Spend by capability" rows={view.capabilities} columns={cols} rowKey={(r) => r.capability} initialSort={{ key: "cost", dir: "desc" }} testId="cap-table" emptyText="No billing usage in this window." />
+      <div className="cb-ledger-head"><h2>Spend by capability</h2><NotebookAction href={notebookLink(baseTotalsDql(ctx.win), "Spend by capability")} /></div>
+      <TableTools title="Spend by capability" periodLabel={ctx.periodLabel} from={ctx.win.from} to={ctx.win.to}
+        columns={capExport} rows={view.capabilities} filename={`dynaspend-capabilities-${ctx.win.from.slice(0, 10)}.csv`} testId="cap-tools">
+        {(visible) => <SortableTable caption="Spend by capability" rows={visible} columns={cols} rowKey={(r) => r.capability} initialSort={{ key: "cost", dir: "desc" }} testId="cap-table" emptyText="No billing usage in this window." />}
+      </TableTools>
     </section>
   );
 }
@@ -25,15 +39,22 @@ export function CapabilityPanel({ ctx }: { ctx: Ctx }) {
 export function QueryAppPanel({ ctx }: { ctx: Ctx }) {
   const { view, settings } = ctx;
   const cur = settings.currency;
+  const qExport: ExportCol<QueryAppRow>[] = [
+    { key: "app", label: "Dynatrace app", value: (r) => r.app },
+    { key: "cost", label: "Est. cost", value: (r) => r.cost },
+  ];
   const qcols: Column<QueryAppRow>[] = [
-    { key: "app", label: "Dynatrace app", sort: (r) => r.app, render: (r) => r.app },
+    { key: "app", label: "Dynatrace app", sort: (r) => r.app, render: (r) => <AppName id={r.app} /> },
     { key: "cap", label: "Query capabilities", sort: (r) => Object.keys(r.byCapability).length, render: (r) => Object.keys(r.byCapability).map((c) => c.replace(" - Query", "")).join(", ") || "native units only" },
     { key: "cost", label: "Est. cost", sort: (r) => r.cost, align: "right", render: (r) => fmtMoney(r.cost, cur) },
   ];
   return (
     <section className="cb-caps" aria-label="Spend by Dynatrace app" data-testid="queryapps">
-      <h2>Spend by Dynatrace app (query cost)</h2>
-      <SortableTable caption="Query cost by Dynatrace app" rows={view.queryApps} columns={qcols} rowKey={(r) => r.app} initialSort={{ key: "cost", dir: "desc" }} testId="queryapp-table" emptyText="No query usage in this window." max={8} />
+      <div className="cb-ledger-head"><h2>Spend by Dynatrace app (query cost)</h2><NotebookAction href={notebookLink(entityDql(ctx.win), "Query cost by Dynatrace app")} /></div>
+      <TableTools title="Query cost by Dynatrace app" periodLabel={ctx.periodLabel} from={ctx.win.from} to={ctx.win.to}
+        columns={qExport} rows={view.queryApps} filename={`dynaspend-query-apps-${ctx.win.from.slice(0, 10)}.csv`} testId="queryapp-tools">
+        {(visible) => <SortableTable caption="Query cost by Dynatrace app" rows={visible} columns={qcols} rowKey={(r) => r.app} initialSort={{ key: "cost", dir: "desc" }} testId="queryapp-table" emptyText="No query usage in this window." max={8} />}
+      </TableTools>
     </section>
   );
 }

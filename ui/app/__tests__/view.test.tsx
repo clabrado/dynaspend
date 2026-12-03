@@ -54,7 +54,7 @@ describe("Setup", () => {
 });
 
 describe("AllowlistBanner", () => {
-  const need = { costcenters: ["cc-a"], products: ["p-a"], spend: 12.5, unnamedSpend: 0, anyNotAllowlisted: true };
+  const need = { costcenters: ["cc-a"], products: ["p-a"], listedCostcenters: [], listedProducts: [], spend: 12.5, unnamedSpend: 0, anyNotAllowlisted: true };
   it("renders nothing without not-allowlisted spend", () => {
     const { container } = render(<AllowlistBanner need={{ ...need, anyNotAllowlisted: false }} currency="USD" />);
     expect(container.textContent).toBe("");
@@ -63,8 +63,9 @@ describe("AllowlistBanner", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("blocked")) }, configurable: true });
     render(<AllowlistBanner need={need} currency="USD" />);
     expect(JSON.parse(screen.getByTestId("allowlist-json").textContent)).toEqual({ costcenters: { values: [{ key: "cc-a" }] }, products: { values: [{ key: "p-a" }] } });
-    expect(screen.getByTestId("allowlist-banner").textContent).toMatch(/pre-allow-list \(historical\)/);
-    fireEvent.click(screen.getByText("Names and JSON"));
+    expect(screen.getByTestId("allowlist-banner").textContent).toMatch(/not retagged/);
+    expect(screen.getByTestId("allowlist-banner").textContent).toMatch(/may still need to be added/);
+    fireEvent.click(screen.getByText(/Names and JSON/));
     expect(screen.getByTestId("allowlist-json")).toBeTruthy();
     fireEvent.click(screen.getByTestId("allowlist-copy"));
     expect(await screen.findByText(/blocked the clipboard/)).toBeTruthy();

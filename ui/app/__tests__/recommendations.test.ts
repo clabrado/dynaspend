@@ -9,7 +9,7 @@ const cap = (capability: string, cost: number, share: number): CapabilityRow => 
 const host = (id: string, o: Partial<HostInfo> = {}): HostInfo => ({ id, name: id, tags: {}, costcenter: "", product: "", cluster: "", cloud: "", hostGroup: "", hostType: "", ...o });
 const input = (o: Partial<RecInput> = {}): RecInput => ({
   win: W, status: null, capabilities: [], ledger: emptyLedger(), costCenterLedger: emptyLedger(), hosts: [], typesByHost: new Map(), k8sClusters: 0, currency: "USD",
-  allowlist: { costcenters: [], products: [], spend: 0, unnamedSpend: 0, anyNotAllowlisted: false }, total: 0, ...o,
+  allowlist: { costcenters: [], products: [], listedCostcenters: [], listedProducts: [], spend: 0, unnamedSpend: 0, anyNotAllowlisted: false }, total: 0, ...o,
 });
 const ids = (i: RecInput) => recommend(i).map((r) => r.id);
 
@@ -43,13 +43,22 @@ describe("recommendation rules", () => {
   });
   it("hygiene: names the exact allow-list values, unassigned share and hosts without a cost center", () => {
     const rs = recommend(input({
-      allowlist: { costcenters: ["cc-a"], products: ["p-a"], spend: 12, unnamedSpend: 0, anyNotAllowlisted: true },
+      allowlist: { costcenters: ["cc-a"], products: ["p-a"], listedCostcenters: [], listedProducts: [], spend: 12, unnamedSpend: 0, anyNotAllowlisted: true },
       costCenterLedger: emptyLedger({ unallocated: 20 }), total: 100, hosts: [host("H1"), host("H2", { costcenter: "x" })],
     }));
     expect(rs.find((r) => r.id === "allowlist")!.trigger).toContain('"cc-a"');
-    expect(rs.find((r) => r.id === "allowlist")!.action).toMatch(/not retroactive/);
+    expect(rs.find((r) => r.id === "allowlist")!.action).toMatch(/not retagged/);
+    expect(rs.find((r) => r.id === "allowlist")!.action).toMatch(/do not recompute/);
     expect(rs.find((r) => r.id === "unassigned")!.title).toContain("20.0%");
     expect(rs.find((r) => r.id === "hosts-no-cc")!.title).toContain("1 host");
+  });
+  it("hygiene: already-listed names get a historical note, not an add-to-list action", () => {
+    const rs = recommend(input({
+      allowlist: { costcenters: [], products: [], listedCostcenters: ["cc-a"], listedProducts: ["p-a"], spend: 12, unnamedSpend: 0, anyNotAllowlisted: true },
+      hosts: [host("H", { costcenter: "cc-a" })],
+    }));
+    expect(rs.find((r) => r.id === "allowlist")).toBeUndefined();
+    expect(rs.find((r) => r.id === "allowlist-historical")!.action).toMatch(/No allow-list change is needed/);
   });
   it("is silent about hygiene when nothing is wrong", () => {
     expect(ids(input({ hosts: [host("H", { costcenter: "x" })] }))).toEqual([]);

@@ -8,6 +8,10 @@ import { CapabilityPanel, QueryAppPanel } from "./CapabilityPanel";
 import { DrillIn } from "./DrillIn";
 import { Ledger } from "./Ledger";
 import { Recommendations } from "./Recommendations";
+import { AdminInsights } from "./AdminInsights";
+import { NotebookAction } from "../ui/TableTools";
+import { baseDailyDql, baseTotalsDql } from "../data/dql";
+import { notebookLink } from "../data/deepLinks";
 import type { Ctx } from "./types";
 
 const STATUS_ACCENT = { Under: "blue", At: "green", Over: "coral" } as const;
@@ -45,9 +49,10 @@ export function Overview({ ctx, periodLabel, meter, allow, onOpenGroup }: { ctx:
         <Kpi label="Unallocated" accent={need.anyNotAllowlisted ? "amber" : "coral"} value={fmtPct(cc.unallocatedShare)} note={need.anyNotAllowlisted ? `${fmtMoney(need.spend, cur)} awaits the allow list` : "shared, unassigned"} testId="kpi-unalloc" />
       </KpiStrip>
       {meter}
+      <AdminInsights ctx={ctx} changes={ctx.changes} />
       <div className="cb-row2">
         <section className="cb-panel" aria-label="Where the money goes" data-testid="cap-donut">
-          <div className="cb-panel-head"><h2>Where it goes</h2><span className="cb-tag">List-price estimate</span></div>
+          <div className="cb-panel-head"><h2>Where it goes</h2><span className="cb-tag">List-price estimate</span><NotebookAction href={notebookLink(baseTotalsDql(win), "Spend by capability")} /></div>
           <div className="cb-donutwrap">
             <Donut slices={slices} centre={fmtMoney(view.total, cur, { compact: true })} sub={periodLabel.toLowerCase()} caption={`Spend by capability, ${fmtMoney(view.total, cur)}`} size={190} />
             <ul className="cb-donutleg">
@@ -56,7 +61,7 @@ export function Overview({ ctx, periodLabel, meter, allow, onOpenGroup }: { ctx:
           </div>
         </section>
         <section className="cb-panel" aria-label="Daily spend" data-testid="daily-panel">
-          <div className="cb-panel-head"><h2>Daily spend</h2><span className="cb-muted">UTC days, excludes Traces ingest</span></div>
+          <div className="cb-panel-head"><h2>Daily spend</h2><span className="cb-muted">UTC days, excludes Traces ingest</span><NotebookAction href={notebookLink(baseDailyDql(win), "Daily spend")} /></div>
           <TrendBars days={view.daily} currency={cur} height={170} caption={`Daily estimated spend, ${win.from.slice(0, 10)} to ${win.to.slice(0, 10)}.`} />
         </section>
       </div>

@@ -9,6 +9,10 @@ import { SortableTable, type Column } from "../ui/SortableTable";
 import { ShareBar } from "../ui/charts";
 import type { Ctx } from "./types";
 import { SOURCE_LABEL } from "../data/breakdown";
+import { entityDql } from "../data/dql";
+import { notebookLink } from "../data/deepLinks";
+import { EntityName, ClusterName } from "../ui/EntityName";
+import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
 
 type Line = LedgerRow & { pool?: boolean };
 
@@ -30,7 +34,14 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
   const total = ledger.total;
 
   const cols: Column<Line>[] = [
-    { key: "name", label: "Charge to", sort: (r) => r.label, render: (r) => <span className={r.pool ? "cb-pool" : isUnallocatedKey(r.key) ? "cb-unalloc" : undefined}>{r.label}</span>, width: "26%" },
+    { key: "name", label: "Charge to", sort: (r) => r.label, render: (r) => {
+      const cls = r.pool ? "cb-pool" : isUnallocatedKey(r.key) ? "cb-unalloc" : undefined;
+      const dim = view.dimension.used.dim.kind;
+      if (r.pool || isUnallocatedKey(r.key)) return <span className={cls}>{r.label}</span>;
+      if (dim === "host") return <span className={cls}><EntityName type="HOST" id={r.key} name={r.label} /></span>;
+      if (dim === "cluster") return <span className={cls}><ClusterName name={r.label} id={ctx.clusterIds.get(r.label) ?? ctx.clusterIds.get(r.key)} /></span>;
+      return <span className={cls}>{r.label}</span>;
+    }, width: "26%" },
     { key: "source", label: "Allocation source", sort: (r) => (r.pool ? "Shared" : r.source), render: (r) => (
       <span className="cb-src" data-src={r.pool ? "Shared" : r.source}>{r.pool ? "Shared pool" : (SOURCE_LABEL[r.source] ?? r.source)}{r.rule ? <small title={r.rule}>{r.rule}</small> : null}</span>), width: "22%" },
     { key: "direct", label: "Direct", sort: (r) => r.cost, align: "right", render: (r) => fmtMoney(r.cost, cur) },
@@ -39,6 +50,17 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
     { key: "share", label: "Share", sort: (r) => (total > 0 ? r.total / total : 0), align: "right", render: (r) => <span className="cb-sharecell"><ShareBar share={total > 0 ? r.total / total : 0} />{fmtPct(total > 0 ? r.total / total : 0)}</span> },
     { key: "hosts", label: "Hosts", sort: (r) => r.hostIds.length, align: "right", render: (r) => (r.hostIds.length ? r.hostIds.length : "") },
   ];
+  const exportCols: ExportCol<Line>[] = [
+    { key: "name", label: "Charge to", value: (r) => r.label },
+    { key: "source", label: "Allocation source", value: (r) => (r.pool ? "Shared pool" : (SOURCE_LABEL[r.source] ?? r.source)) },
+    { key: "direct", label: "Direct", value: (r) => r.cost },
+    ...(ctx.split ? [{ key: "shared", label: "+ Shared", value: (r: Line) => r.sharedShare }] : []),
+    { key: "total", label: "Total", value: (r) => r.total },
+    { key: "share", label: "Share", value: (r) => (total > 0 ? r.total / total : 0) },
+    { key: "hosts", label: "Hosts", value: (r) => r.hostIds.length },
+  ];
+  const dimKind = view.dimension.used.dim.kind;
+  const ledgerDql = dimKind === "costcenter" || dimKind === "product" ? entityDql(ctx.win, dimKind) : entityDql(ctx.win);
   const hints = [...new Set(lines.flatMap((l) => l.hints))];
   const open = view.dimension.used.dim.kind === "host" ? (r: Line) => { if (!r.pool && !isUnallocatedKey(r.key)) ctx.select({ kind: "host", id: r.key }); } : undefined;
 
@@ -47,6 +69,7 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
       <div className="cb-ledger-head">
         <h2>Chargeback ledger</h2>
         <span className="cb-tag" title="Rates are the public Dynatrace list price, not a contract. Edit them in Settings.">List-price estimate</span>
+        <NotebookAction href={notebookLink(ledgerDql, "Chargeback ledger")} />
       </div>
       <div className="cb-ledger-controls">
         <Segmented label="Charge back by" choices={kindChoices} value={kind} onChange={(k) => ctx.setDimensionId(k === "tag" ? tagChoices[0].id : k)} testId="dim" />
@@ -60,7 +83,10 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
           {ledger.unallocated > 0 ? ` The ${fmtMoney(ledger.unallocated, cur)} on hosts is shown as Unassigned or Not allow-listed.` : ""}
         </p>
       )}
-      <SortableTable caption="Chargeback ledger" rows={lines} columns={cols} rowKey={(r) => r.key} initialSort={{ key: "total", dir: "desc" }} onRowOpen={open} selectedKey={ctx.target?.kind === "host" ? ctx.target.id : null} testId="ledger-table" emptyText="No billed usage in this window." />
+      <TableTools title="Chargeback ledger" periodLabel={ctx.periodLabel} from={ctx.win.from} to={ctx.win.to}
+        columns={exportCols} rows={lines} filename={`dynaspend-ledger-${ctx.win.from.slice(0, 10)}.csv`} testId="ledger-tools">
+        {(visible) => <SortableTable caption="Chargeback ledger" rows={visible} columns={cols} rowKey={(r) => r.key} initialSort={{ key: "total", dir: "desc" }} onRowOpen={open} selectedKey={ctx.target?.kind === "host" ? ctx.target.id : null} testId="ledger-table" emptyText="No billed usage in this window." />}
+      </TableTools>
       <div className="cb-ledger-total" data-testid="ledger-total">
         <span>Allocated {fmtMoney(ledger.allocated, cur)}</span>
         <span>Not allow-listed {fmtMoney(ledger.notAllowlisted, cur)}</span>

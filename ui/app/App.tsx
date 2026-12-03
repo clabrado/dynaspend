@@ -5,13 +5,17 @@ import { installFonts } from "./brand/fonts";
 import { BrandLogo } from "./brand/BrandLogo";
 import { DollarMark } from "./ui/charts";
 import { loadLandscape, loadPeriod, loadTotals } from "./data/load";
-import { DEFAULT_PERIOD, PERIODS, periodWindow } from "./data/period";
+import { DEFAULT_PERIOD, PERIODS, periodWindow, previousWindow } from "./data/period";
 import { clearQueryCache, runDql } from "./data/runner";
 import { loadEnrichmentRules } from "./data/settingsApi";
 import { settingsStore } from "./data/stateClient";
 import type { Settings } from "./data/settings";
+import type { PeriodRaw } from "./data/load";
+import type { HostInfo } from "./data/allocation";
 import { useLoad } from "./data/useLoad";
 import { buildView, termWindow } from "./data/view";
+import { EMPTY_FILTER, applySpendFilter, filterOptions, type SpendFilter } from "./data/filter";
+import { spendDelta } from "./data/delta";
 import { fmtDate, fmtDateTime, fmtInt } from "./data/format";
 import { NEED_SCOPES } from "./data/errors";
 import { Intro } from "./intro/Intro";
@@ -19,6 +23,7 @@ import { getMuted } from "./sound/mute";
 import { Synth } from "./sound/synth";
 import { CommitMeter } from "./ui/CommitMeter";
 import { Segmented } from "./ui/Toggle";
+import { FilterBar } from "./ui/FilterBar";
 import { Groups } from "./pages/Groups";
 import { Overview } from "./pages/Overview";
 import { Entities } from "./pages/Entities";
@@ -52,6 +57,7 @@ export function App() {
   const [group, setGroup] = useState<GroupSel | null>(null);
   const [saved, setSaved] = useState<{ settings: Settings; where: string } | null>(null);
   const [setupSkipped, setSetupSkipped] = useState(false);
+  const [filter, setFilter] = useState<SpendFilter>(EMPTY_FILTER);
 
   const settingsLoad = useLoad("settings", () => settingsStore.load());
   const settingsNow = saved ?? (settingsLoad.status === "ready" ? settingsLoad.data : null);
@@ -64,21 +70,44 @@ export function App() {
 
   const win = useMemo(() => (land ? periodWindow(periodId, now, earliest) : null), [land, periodId, now, earliest]);
   const period = useLoad(win && !win.empty ? `period:${win.from}|${win.to}` : null, () => loadPeriod(runDql, win!));
+  const prevWin = useMemo(() => (win && !win.empty ? previousWindow(win, earliest) : null), [win, earliest]);
+  const prevPeriod = useLoad(prevWin && !prevWin.empty ? `prev:${prevWin.from}|${prevWin.to}` : null, () => loadPeriod(runDql, prevWin!));
   const weekWin = useMemo(() => (land ? periodWindow("1w", now, earliest) : null), [land, now, earliest]);
   const week = useLoad(weekWin && !weekWin.empty ? `week:${weekWin.from}|${weekWin.to}` : null, () => loadTotals(runDql, weekWin!));
   const tw = useMemo(() => (land && settings ? termWindow(settings.termStart, now, earliest) : null), [land, settings, now, earliest]);
   const term = useLoad(tw ? `term:${tw.from}|${tw.to}` : null, () => loadTotals(runDql, tw!));
 
   const rules = rulesLoad.status === "ready" ? rulesLoad.data : [];
-  const view = useMemo(() => {
+  const viewInput = (p: PeriodRaw, viewHosts: ReadonlyMap<string, HostInfo>, w = win!) => ({
+    win: w, period: p, hosts: viewHosts, k8sClusters: land!.k8sClusters, rules, settings: settings!, dimensionId, proportionalShared: split,
+    week: week.status === "ready" ? week.data : null, weekDays: weekWin?.days ?? 0, term: term.status === "ready" ? term.data : null,
+    dataStart: land!.discovery.firstEvent, now,
+  });
+  const sourceView = useMemo(() => {
     if (!land || !win || !settings || period.status !== "ready") return null;
-    return buildView({
-      win, period: period.data, hosts: land.hosts, k8sClusters: land.k8sClusters, rules, settings, dimensionId, proportionalShared: split,
-      week: week.status === "ready" ? week.data : null, weekDays: weekWin?.days ?? 0, term: term.status === "ready" ? term.data : null,
-      dataStart: land.discovery.firstEvent, now,
-    });
+    return buildView(viewInput(period.data, land.hosts));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [land, win, settings, period, week, term, rulesLoad, dimensionId, split, weekWin, now]);
+  const view = useMemo(() => {
+    if (!land || !win || !settings || period.status !== "ready") return null;
+    const filtered = applySpendFilter(period.data, land.hosts, filter);
+    return buildView(viewInput(filtered.period, filtered.hosts));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [land, win, settings, period, week, term, rulesLoad, dimensionId, split, weekWin, now, filter]);
+  const prevView = useMemo(() => {
+    if (!land || !prevWin || !settings || prevPeriod.status !== "ready" || prevWin.empty) return null;
+    const filtered = applySpendFilter(prevPeriod.data, land.hosts, filter);
+    return buildView(viewInput(filtered.period, filtered.hosts, prevWin));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [land, prevWin, settings, prevPeriod, rulesLoad, dimensionId, split, now, filter]);
+  const changes = useMemo(() => {
+    if (!view || !land) return { movers: [], appeared: [], disappeared: [], untagged: [...(land?.hosts.values() ?? [])].filter((h) => !h.costcenter && !h.tags["dt.cost.costcenter"]) };
+    return spendDelta(view.costCenters, prevView?.costCenters ?? null, view.hostCosts, prevView?.hostCosts ?? null, land.hosts.values());
+  }, [view, prevView, land]);
+  const options = useMemo(() => {
+    const hosts = land ? land.hosts.values() : [];
+    return filterOptions(hosts, sourceView?.costCenters.rows.map((r) => r.label) ?? [], sourceView?.products.rows.map((r) => r.label) ?? [], sourceView?.capabilities.map((c) => c.capability) ?? []);
+  }, [land, sourceView]);
 
   // First run: nothing saved yet (and the user has not answered the setup step in this session).
   const firstRun = settingsLoad.status === "ready" && settingsLoad.data.where === "defaults" && !saved && !setupSkipped;
@@ -96,15 +125,16 @@ export function App() {
   }, []);
   const setMuted = useCallback((m: boolean) => { synth.setMuted(m); setMutedState(m); }, []);
 
+  const periodLabel = (PERIODS.find((p) => p.id === periodId) ?? PERIODS[2]).label;
   const ctx: Ctx | null = view && land && win && settings && period.status === "ready" ? {
     view, win, settings, hosts: land.hosts, clusterIds: land.clusterIds, rules, period: period.data,
     dimensionId, setDimensionId, split, setSplit, target, select, group, setGroup,
+    filter, setFilter, changes, periodLabel,
   } : null;
 
   const loadError = landscape.status === "error" ? landscape.error : period.status === "error" ? period.error : null;
   const noBilling = land !== null && land.discovery.eventTypes.length === 0;
   const permissionFailure = loadError !== null && /Missing permission/.test(loadError);
-  const periodLabel = (PERIODS.find((p) => p.id === periodId) ?? PERIODS[2]).label;
 
   return (
     <div className="cb-app">
@@ -142,6 +172,7 @@ export function App() {
         </div>
         <Segmented label="Period" choices={PERIODS.map((p) => ({ id: p.id, label: p.label }))} value={periodId} onChange={(v) => { setPeriodId(v); select(null); }} testId="period" />
       </div>
+      <FilterBar filter={filter} options={options} onChange={setFilter} />
       <main className="cb-main">
         {firstRun && settings && <Setup initial={settings} onSave={saveSettings} onUseExample={exampleSave} />}
         {loadError && (

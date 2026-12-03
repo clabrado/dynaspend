@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { loadLandscape, loadPeriod, loadTotals, type Run } from "../ui/app/data/load";
-import { periodById, periodWindow } from "../ui/app/data/period";
+import { periodById, periodWindow, previousWindow } from "../ui/app/data/period";
 import { termWindow } from "../ui/app/data/view";
 import { defaultSettings } from "../ui/app/data/settings";
 import { hostCosts } from "../ui/app/data/allocation";
@@ -30,6 +30,8 @@ const earliest = land.discovery.firstEvent ? new Date(land.discovery.firstEvent)
 const win = periodWindow("1w", now, earliest);
 const period = await loadPeriod(run, win);
 await loadTotals(run, win);
+const prev = previousWindow(win, earliest);
+if (!prev.empty) await loadPeriod(run, prev);
 const tw = termWindow(settings.termStart, now, earliest);
 if (tw) await loadTotals(run, tw);
 const top = hostCosts(period.entityRows, land.hosts, [], settings.rates).slice(0, 8);

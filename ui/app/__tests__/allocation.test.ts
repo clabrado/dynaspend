@@ -156,8 +156,11 @@ describe("allow list need", () => {
   it("lists the exact entity values and the spend that carries no name", () => {
     const n = allowlistNeed(rows, rows, hs, rates);
     expect(n.anyNotAllowlisted).toBe(true);
-    expect(n.costcenters).toEqual(["cc-a", "cc-b"]);
+    // cc-a also appears as a billed key on host A, so it is already allow-listed.
+    expect(n.costcenters).toEqual(["cc-b"]);
+    expect(n.listedCostcenters).toEqual(["cc-a"]);
     expect(n.products).toEqual(["p-a"]);
+    expect(n.listedProducts).toEqual([]);
     expect(n.unnamedSpend).toBeGreaterThan(0);
   });
   it("is quiet when nothing is not-allowlisted", () => {

@@ -65,3 +65,18 @@ export function splitWindows(from: string, to: string, maxDays = MAX_WINDOW_DAYS
 
 export const addHours = (iso: string, h: number): string => isoZ(new Date(Date.parse(iso) + h * HOUR));
 export const daysBetween = (a: string, b: string): number => (Date.parse(b) - Date.parse(a)) / DAY;
+
+/** The window of the same length immediately before `win`, clamped to the earliest event. */
+export function previousWindow(win: PeriodWindow, earliest: Date | null): PeriodWindow {
+  const ms = Date.parse(win.to) - Date.parse(win.from);
+  const to = new Date(Date.parse(win.from));
+  const requested = new Date(to.getTime() - ms);
+  let from = requested;
+  let clamped = false;
+  if (earliest && earliest.getTime() > requested.getTime()) { from = floorHour(earliest); clamped = true; }
+  const empty = to.getTime() <= from.getTime();
+  return {
+    period: win.period, from: isoZ(from), to: isoZ(to), requestedFrom: isoZ(requested), clamped, empty,
+    days: empty ? 0 : (to.getTime() - from.getTime()) / DAY,
+  };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PERIODS, periodWindow, splitWindows, MAX_WINDOW_DAYS, floorHour } from "../data/period";
+import { PERIODS, periodWindow, previousWindow, splitWindows, MAX_WINDOW_DAYS, floorHour } from "../data/period";
 
 const NOW = new Date("2026-12-02T22:12:33Z");
 
@@ -57,5 +57,27 @@ describe("splitWindows (14-day ingest windows)", () => {
     expect(splitWindows("2026-12-02T00:00:00Z", "2026-12-02T00:00:00Z")).toEqual([]);
     expect(splitWindows("2026-12-03T00:00:00Z", "2026-12-02T00:00:00Z")).toEqual([]);
     expect(splitWindows("bad", "worse")).toEqual([]);
+  });
+});
+
+describe("previousWindow", () => {
+  it("is the same length immediately before the current window", () => {
+    const w = periodWindow("1w", NOW, null);
+    const p = previousWindow(w, null);
+    expect(p.to).toBe(w.from);
+    expect(p.from).toBe("2026-11-18T22:00:00Z");
+    expect(p.days).toBe(7);
+    expect(p.empty).toBe(false);
+    expect(p.period.id).toBe("1w");
+  });
+  it("clamps to the earliest event and is empty when there is no earlier data", () => {
+    const w = periodWindow("1w", NOW, new Date("2026-11-25T22:00:00Z"));
+    const p = previousWindow(w, new Date("2026-11-25T22:00:00Z"));
+    expect(p.empty).toBe(true);
+    expect(p.days).toBe(0);
+    const later = previousWindow(w, new Date("2026-11-20T10:30:00Z"));
+    expect(later.clamped).toBe(true);
+    expect(later.empty).toBe(false);
+    expect(later.from).toBe("2026-11-20T10:00:00Z");
   });
 });

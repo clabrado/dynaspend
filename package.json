@@ -1,6 +1,6 @@
 {
   "name": "my-dynaspend",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "DynaSpend: live Dynatrace Platform Subscription spend by capability, cost center and entity, commit burn-down forecast, recommendations",
   "scripts": {

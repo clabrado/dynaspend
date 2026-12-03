@@ -12,7 +12,7 @@ and writes a rollback script.
 Afterwards add every value to the Cost center / Product allow lists (Account Management > Subscription >
 Cost management > Cost allocation, or POST https://api.dynatrace.com/v1/accounts/{accountUuid}/settings/costcenters
 and /products with an account OAuth client holding account-uac-write). Billing events show "not-allowlisted"
-until then. Allocation is not retroactive.
+until then. Already-written billing events are not retagged, and Account Management cost reports do not recompute that history.
 """
 import argparse, json, os, subprocess, sys, tempfile, time
 SCHEMA = "builtin:ingest.enrichment.config"

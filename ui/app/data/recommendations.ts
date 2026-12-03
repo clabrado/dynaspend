@@ -103,12 +103,22 @@ export function recommend(i: RecInput): Recommendation[] {
 
   // Cost allocation hygiene.
   const al = i.allowlist;
-  if (al.anyNotAllowlisted) {
-    const names = [...al.costcenters, ...al.products].map((n) => `"${n}"`).join(", ");
+  const missing = [...(al.costcenters ?? []), ...(al.products ?? [])];
+  const already = [...(al.listedCostcenters ?? []), ...(al.listedProducts ?? [])];
+  if (missing.length > 0) {
+    const names = missing.map((n) => `"${n}"`).join(", ");
     out.push({
       id: "allowlist", tone: "hygiene", title: "Add cost centers and products to the allow lists",
-      trigger: `${fmtMoney(al.spend, i.currency)} of spend is billed as "not-allowlisted". ${names ? `The entities carry: ${names}.` : "No entity carries a value that could name it."}`,
-      action: names ? `In Account Management > Subscription > Cost management > Cost allocation, add ${names}. Allocation is not retroactive: only usage billed after the change carries the name. Until then the ledger shows the entity value, labelled "Entity (pending allow list)".` : "Set dt.cost.costcenter / dt.cost.product on the entities, then add the names to the allow lists.",
+      trigger: `${fmtMoney(al.spend, i.currency)} of spend is billed as "not-allowlisted". These names have not yet appeared as billed keys: ${names}.`,
+      action: `In Account Management > Subscription > Cost management > Cost allocation, add ${names}. Already-written billing events are not retagged, and Account Management cost reports do not recompute that history. New usage is billed under a name only after it is on the list.`,
+      dql: entDql, dqlTitle: "Billing usage by cost center",
+    });
+  } else if (al.anyNotAllowlisted) {
+    const names = already.map((n) => `"${n}"`).join(", ");
+    out.push({
+      id: "allowlist-historical", tone: "hygiene", title: "Some spend was recorded before the allow lists were filled",
+      trigger: `${fmtMoney(al.spend, i.currency)} of this window is billed as "not-allowlisted". ${names ? `The names ${names} now appear as billed keys on later events.` : "No entity carries a value that could name it."}`,
+      action: "Already-written billing events are not retagged, and Account Management cost reports do not recompute that history. New usage is billed under those names. No allow-list change is needed.",
       dql: entDql, dqlTitle: "Billing usage by cost center",
     });
   }

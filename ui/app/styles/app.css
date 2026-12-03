@@ -376,3 +376,27 @@ h3 { margin: 14px 0 8px; }
 }
 @media (max-width: 1180px) { .cb-ov { grid-template-columns: minmax(0, 1fr); grid-template-areas: "ledger" "caps" "apps" "recs"; } }
 .cb-caps .kit-table td:first-child { white-space: normal; }
+
+/* Global filter bar, table tools, admin insights, chargeback export. Dense, one row when it fits. */
+.cb-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; padding: 8px var(--edge) 10px; border-bottom: 1px solid var(--ds-line); }
+.cb-filter-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ds-dim, #8aa0c4); font-weight: 500; }
+.cb-filter-field select, .cb-filter-field input[type="search"] {
+  background: rgba(8, 15, 40, .55); color: var(--ds-text, #e8eefc); border: 1px solid var(--ds-line); border-radius: 6px;
+  padding: 5px 8px; font: inherit; text-transform: none; letter-spacing: 0; font-size: 13px; min-height: 30px; min-width: 132px;
+}
+.cb-filter-search { flex: 1 1 200px; }
+.cb-filter-search input { width: 100%; min-width: 160px; }
+.cb-tabletools { min-width: 0; }
+.cb-tabletools-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0 0 8px; }
+.cb-tabletools-bar .cb-filter-search { flex: 1 1 180px; max-width: 280px; }
+.cb-admin { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.cb-admin-col { background: rgba(8, 15, 40, .45); border: 1px solid var(--ds-line); border-radius: 12px; padding: var(--pad); min-width: 0; }
+.cb-admin-col h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ds-green); font-weight: 500; }
+.cb-admin-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cb-admin-col li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid rgba(120, 170, 255, .09); font-size: 13px; }
+.cb-admin-col li .cb-kind { margin-right: 2px; }
+.cb-admin-col .is-up { color: var(--ds-coral, #FF5C70); }
+.cb-admin-col .is-down { color: var(--ds-green); }
+.cb-admin-col p { margin: 0; font-size: 13px; }
+.cb-export-actions, .cb-drill-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 1180px) { .cb-admin { grid-template-columns: minmax(0, 1fr); } }

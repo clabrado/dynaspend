@@ -1,6 +1,6 @@
 // Assembles the dashboard view from loaded raw data and settings. Pure: same inputs, same view.
 import { buildBreakdown, type Breakdown } from "./breakdown";
-import { allowlistNeed, appCosts, buildLedger, dimensionsFor, hostCosts, resolveDimension, type AllowlistNeed, type AppCost, type DimensionChoice, type FallbackResult, type HostCost, type HostInfo, type Ledger } from "./allocation";
+import { allowlistNeed, billedKeys, appCosts, buildLedger, dimensionsFor, hostCosts, resolveDimension, type AllowlistNeed, type AppCost, type DimensionChoice, type FallbackResult, type HostCost, type HostInfo, type Ledger } from "./allocation";
 import { computeForecast, type Forecast } from "./forecast";
 import { capabilityRows, dailySeries, queryCostByApp, totalCost, type CapabilityRow, type DayPoint, type QueryAppRow, type RawTotals } from "./model";
 import type { PeriodRaw, Totals } from "./load";
@@ -73,7 +73,8 @@ export function buildView(i: ViewInput): View {
   const total = totalCost(capabilities);
   const daily = dailySeries(i.period.baseDaily, i.period.metricsDaily, rates, i.win.from, i.win.to);
   const extra = nonHostTotals(i.period.raw, i.period.entityRows);
-  const common = { entityRows: i.period.entityRows, extraShared: extra, hosts: i.hosts, rules: i.rules, rates, proportionalShared: false };
+  const listed = billedKeys(i.period.entityCostCenter, i.period.entityProduct);
+  const common = { entityRows: i.period.entityRows, extraShared: extra, hosts: i.hosts, rules: i.rules, rates, proportionalShared: false, listed };
   const dimensions = dimensionsFor(i.hosts.values());
   // Cost center and product each read their own query (billed value of that field only); every other dimension reads the base rows.
   const rowsFor = (kind: string) => (kind === "costcenter" ? i.period.entityCostCenter : kind === "product" ? i.period.entityProduct : i.period.entityRows);

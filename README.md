@@ -91,9 +91,15 @@ never combined. For one row the value is resolved in this order:
    `dt.cost.*` value from Smartscape is used.
 3. **Not allow-listed** / **Unassigned**: shown as separate rows, with a hint. Nothing is hidden.
 
-When any spend is billed as `not-allowlisted`, a banner lists the exact values the entities carry and the JSON body to add them to the
-allow lists, with a copy button (the JSON is also shown on the page, because a browser can block the clipboard).
-Allocation is **not retroactive**: only usage billed after a name is added carries it.
+When any spend is billed as `not-allowlisted`, a compact banner explains that this is historical usage. If a name has not yet
+appeared as a billed key, the banner offers the JSON to add it. Names that already appear as billed keys on later events are
+not suggested for adding again.
+
+**Allow lists and host tags are not retroactive.** Already-written `BILLING_USAGE_EVENT` records keep the `dt.cost.*` values they
+were stored with; they are not rewritten when a name is later added to the allow list or a host is later tagged. Account Management
+cost reports are generated daily from those stored values and do not recompute history after an allow-list change. Events that
+are first written later (for example Metrics ingest, which can land hours after the usage window) are stamped at write time, so
+they can carry a real key even when the usage window started before the change.
 
 If no cost center is found anywhere, the ledger falls back automatically: host group, then K8s cluster, then the first discovered
 tag, then host. The page says which dimension is used and why. Kubernetes namespace is not offered, because billing events and host
@@ -106,7 +112,7 @@ nodes carry no namespace.
    `account-uac-write`.
 2. Get the values onto the usage: **host properties** (OneAgent `--set-host-property`), **ingest enrichment**
    (`builtin:ingest.enrichment.config`), **OpenPipeline** cost allocation, or K8s namespace mapping.
-3. Wait for new billing events. Earlier events keep their old values.
+3. Wait for new billing events. Earlier events keep their old values (not retroactive; see above).
 
 ## Seeding tool (demo data only, not part of the app)
 
