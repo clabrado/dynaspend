@@ -24,3 +24,6 @@ REWORK.md
 qa-shots/
 qa/fixtures/captured/
 qa/intro-harness/out/
+
+# Customer rate cards produced by skills/dps-rate-card
+*-rate-card.json

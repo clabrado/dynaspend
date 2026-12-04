@@ -67,6 +67,13 @@ amount, currency, contract start and end. The values are clearly labelled EXAMPL
 "Use example values for now" button. Rates start at the public **LIST PRICE** (Dynatrace public rate card, March 2026) and are labelled
 "not your contract". Edit them in Settings. Commit and contract dates cannot be read from the platform, which is why you enter them.
 
+## Load a customer's contracted rates
+
+Settings start at list price. To load the rates from a customer's signed Order Form, use the Claude Code skill in
+[`skills/dps-rate-card`](skills/dps-rate-card/SKILL.md). It reads the "Product Rate Card" appendix of the fully executed DPS
+Order Form in Salesforce and writes a JSON file. Its `dynaspend` block has the shape of the app's settings (`commitAmount`,
+`termStart`, `termEnd`, `rates` keyed by billing type). The file holds customer pricing: keep it out of this repo.
+
 ## Data sources: real versus settings
 
 | Shown | Source |
