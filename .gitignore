@@ -27,3 +27,4 @@ qa/intro-harness/out/
 
 # Customer rate cards produced by skills/dps-rate-card
 *-rate-card.json
+__pycache__/

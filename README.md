@@ -71,7 +71,7 @@ amount, currency, contract start and end. The values are clearly labelled EXAMPL
 
 Settings start at list price. To load the rates from a customer's signed Order Form, use the Claude Code skill in
 [`skills/dps-rate-card`](skills/dps-rate-card/SKILL.md). It reads the "Product Rate Card" appendix of the fully executed DPS
-Order Form in Salesforce and writes a JSON file. Its `dynaspend` block has the shape of the app's settings (`commitAmount`,
+Order Form (from Salesforce, or from a PDF, pasted text or JSON file you point it at) and writes a JSON file. Its `dynaspend` block has the shape of the app's settings (`commitAmount`,
 `termStart`, `termEnd`, `rates` keyed by billing type). The file holds customer pricing: keep it out of this repo.
 
 ## Data sources: real versus settings

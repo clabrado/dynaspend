@@ -6,7 +6,12 @@
 
 ## Current Status
 
-> **Working, 2026-12-04.** Tested on three DPS customers in the Dynatrace Salesforce org:
+> **v2, 2026-12-04: input intake.** With no input, the skill asks for a file path or a Salesforce fetch (then for the customer name).
+> The Salesforce MCP does the lookups; the script downloads and parses (the MCP cannot return file bytes).
+> v2 tests: Salesforce mode matches v1 and the hand-built file; PDF path mode gives the same rates plus term and commit read from page 1;
+> a tab-separated paste parses; a JSON round-trip is identical; bad path, wrong type, empty paste and missing args all fail with clear messages.
+>
+> **v1, 2026-12-04.** Tested on three DPS customers in the Dynatrace Salesforce org:
 > - Customer A: 30 rates. They match a hand-built rate card exactly (all 30 capabilities, all prices).
 > - Customer B: 45 rates from two order forms, one of them a partner order form.
 > - Customer C: 29 rates.
@@ -16,7 +21,7 @@
 
 ## What it is
 
-A one-shot CLI plus skill. It turns "fetch the rate card for <customer>" into a JSON file you can upload into a tool, including a
+A CLI plus skill. It turns "fetch the rate card for <customer>" into a JSON file you can upload into a tool, including a
 block that DynaSpend reads directly.
 
 ## Design
@@ -46,7 +51,10 @@ block that DynaSpend reads directly.
 
 ## Usage
 
-See SKILL.md. `python3 -I fetch_rate_card.py "<name>" [--account-id] [--out] [--org]`.
+See SKILL.md.
+
+- `fetch_rate_card.py file <path> [--customer] [--out]`: PDF, `.txt`/`.md` paste, or rate-card `.json`.
+- `fetch_rate_card.py salesforce --account-id <id> | --name <name> [--out] [--org]`.
 
 ## Open items
 
@@ -55,5 +63,7 @@ See SKILL.md. `python3 -I fetch_rate_card.py "<name>" [--account-id] [--out] [--
 - Optional: an import button in DynaSpend Settings that takes this JSON.
 
 ## Changelog
+
+- 2026-12-04: v2. Asks for input when none is given (path or Salesforce, then customer name). Adds `file` mode (PDF, text paste, JSON) and the `salesforce` subcommand. MCP-driven lookups with account pick-list. Tab-tolerant row parser. `origin` field.
 
 - 2026-12-04: v1. Account match, DPS order discovery, multi-PDF merge, DynaSpend settings block, unpriced-capability list.
