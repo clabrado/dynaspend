@@ -8,7 +8,11 @@ import { loadLandscape, loadPeriod, loadTotals } from "./data/load";
 import { DEFAULT_PERIOD, PERIODS, periodWindow, previousWindow } from "./data/period";
 import { clearQueryCache, runDql } from "./data/runner";
 import { loadEnrichmentRules } from "./data/settingsApi";
-import { settingsStore } from "./data/stateClient";
+import { rateCardStore, settingsStore } from "./data/stateClient";
+import { applyCard, priceBasis, priceNote, type ActiveCard } from "./data/rateApply";
+import { setPriceNote } from "./data/export";
+import { RateCardPage } from "./pages/RateCardPage";
+import { getCurrentUserDetails } from "@dynatrace-sdk/app-environment";
 import type { Settings } from "./data/settings";
 import type { PeriodRaw } from "./data/load";
 import type { HostInfo } from "./data/allocation";
@@ -35,9 +39,9 @@ import "./styles/app.css";
 
 installFonts();
 
-type Tab = "overview" | "costcenters" | "products" | "entities" | "settings";
+type Tab = "overview" | "costcenters" | "products" | "entities" | "ratecard" | "settings";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "overview", label: "Overview" }, { id: "costcenters", label: "Cost centers" }, { id: "products", label: "Products" }, { id: "entities", label: "Entities" }, { id: "settings", label: "Settings" },
+  { id: "overview", label: "Overview" }, { id: "costcenters", label: "Cost centers" }, { id: "products", label: "Products" }, { id: "entities", label: "Entities" }, { id: "ratecard", label: "Rate card" }, { id: "settings", label: "Settings" },
 ];
 const synth = new Synth();
 
@@ -61,12 +65,20 @@ export function App() {
 
   const settingsLoad = useLoad("settings", () => settingsStore.load());
   const settingsNow = saved ?? (settingsLoad.status === "ready" ? settingsLoad.data : null);
-  const settings = settingsNow?.settings ?? null;
+  const rawSettings = settingsNow?.settings ?? null;
+  const cardLoad = useLoad("ratecard", () => rateCardStore.load());
+  const [cardSaved, setCardSaved] = useState<{ active: ActiveCard | null; where: string } | null>(null);
+  const cardNow = useMemo(() => cardSaved ?? (cardLoad.status === "ready" ? cardLoad.data : cardLoad.status === "error" ? { active: null, where: "none" } : null), [cardSaved, cardLoad]);
+  const activeCard = cardNow?.active ?? null;
 
   const landscape = useLoad(`landscape:${gen}`, () => loadLandscape(runDql));
   const rulesLoad = useLoad(`rules:${gen}`, loadEnrichmentRules);
   const land = landscape.status === "ready" ? landscape.data : null;
   const earliest = useMemo(() => (land?.discovery.firstEvent ? new Date(land.discovery.firstEvent) : null), [land]);
+  const seen = useMemo(() => land?.discovery.eventTypes ?? [], [land]);
+  // The settings every page and every calculation reads: the saved settings with the rate card applied. Held back until the card has loaded.
+  const settings = useMemo(() => (rawSettings && cardNow ? applyCard(rawSettings, activeCard, seen, now) : null), [rawSettings, cardNow, activeCard, seen, now]);
+  setPriceNote(settings ? priceNote(settings) : null);
 
   const win = useMemo(() => (land ? periodWindow(periodId, now, earliest) : null), [land, periodId, now, earliest]);
   const period = useLoad(win && !win.empty ? `period:${win.from}|${win.to}` : null, () => loadPeriod(runDql, win!));
@@ -110,13 +122,24 @@ export function App() {
   }, [land, sourceView]);
 
   // First run: nothing saved yet (and the user has not answered the setup step in this session).
-  const firstRun = settingsLoad.status === "ready" && settingsLoad.data.where === "defaults" && !saved && !setupSkipped;
+  const firstRun = settingsLoad.status === "ready" && settingsLoad.data.where === "defaults" && !saved && !setupSkipped && !activeCard;
   const exampleSave = useCallback(() => {
-    if (!settings) return;
+    if (!rawSettings) return;
     setSetupSkipped(true);
-    const ex = { ...settings, example: true, setupDone: true };
+    const ex = { ...rawSettings, example: true, setupDone: true };
     settingsStore.save(ex).then((where) => setSaved({ settings: ex, where }), () => { /* not saved: the prompt stays closed for this session */ });
-  }, [settings]);
+  }, [rawSettings]);
+  const userName = useMemo(() => { try { const u = getCurrentUserDetails(); return u.name || u.email || "unknown"; } catch { return "unknown"; } }, []);
+  const applyRateCard = useCallback(async (a: ActiveCard) => {
+    const where = await rateCardStore.save(a);
+    setCardSaved({ active: a, where });
+    return where;
+  }, []);
+  const removeRateCard = useCallback(async () => {
+    const where = await rateCardStore.remove();
+    setCardSaved({ active: null, where: "none" });
+    return where;
+  }, []);
   const refresh = useCallback(() => { clearQueryCache(); select(null); setGroup(null); setNow(new Date()); setGen((g) => g + 1); }, []);
   const saveSettings = useCallback(async (s: Settings) => {
     const where = await settingsStore.save(s);
@@ -139,7 +162,7 @@ export function App() {
   return (
     <div className="cb-app">
       {introOpen && (
-        <Intro key={introRun} total={view ? view.total : null} currency={settings?.currency ?? "USD"} periodLabel={periodLabel}
+        <Intro key={introRun} total={view ? view.total : null} currency={settings?.currency ?? "USD"} periodLabel={periodLabel} basis={settings ? priceBasis(settings) : "list price estimate"}
           error={loadError} synth={synth} disabled={introRun === 0 && introDisabled()} muted={muted} onMute={setMuted} onDone={() => setIntroOpen(false)} />
       )}
       <header className="cb-header">
@@ -174,7 +197,7 @@ export function App() {
       </div>
       <FilterBar filter={filter} options={options} onChange={setFilter} />
       <main className="cb-main">
-        {firstRun && settings && <Setup initial={settings} onSave={saveSettings} onUseExample={exampleSave} />}
+        {firstRun && rawSettings && <Setup initial={rawSettings} onSave={saveSettings} onUseExample={exampleSave} />}
         {loadError && (
           <section className="cb-access" role="alert" data-testid="load-error">
             <h2>{permissionFailure ? "Permission missing" : "Could not load billing data"}</h2>
@@ -185,8 +208,10 @@ export function App() {
         {noBilling && !loadError && <section className="cb-access" role="status" data-testid="no-billing"><h2>No billing usage events found</h2><p>This environment returned no BILLING_USAGE_EVENT records in the last year. Either it is not on a Dynatrace Platform Subscription, or your user is not allowed to read them (scope {NEED_SCOPES.billing[0]} plus an IAM policy for billing events).</p></section>}
         {land?.warnings.map((w) => <p key={w} className="cb-warn" role="status" data-testid="landscape-warning">{w}</p>)}
         {ctx?.view.warnings.map((w) => <p key={w} className="cb-warn" role="status">{w} It is left out of the totals, not counted as zero.</p>)}
-        {tab === "settings" ? (
-          settings && settingsNow ? <SettingsPage key={JSON.stringify(settings)} settings={settings} where={settingsNow.where} onSave={saveSettings} /> : <p className="cb-muted">Loading settings…</p>
+        {tab === "ratecard" ? (
+          cardNow ? <RateCardPage active={activeCard} where={cardNow.where === "none" ? "app state" : cardNow.where} effective={settings} seen={seen} appliedBy={userName} onApply={applyRateCard} onRemove={removeRateCard} /> : <p className="cb-muted">Loading the rate card…</p>
+        ) : tab === "settings" ? (
+          rawSettings && settingsNow ? <SettingsPage key={JSON.stringify(rawSettings)} settings={rawSettings} where={settingsNow.where} onSave={saveSettings} cardActive={activeCard ? activeCard.card.customer : null} /> : <p className="cb-muted">Loading settings…</p>
         ) : !ctx && !loadError ? (
           <p className="cb-muted" data-testid="loading">Planning and running queries for {periodLabel}…</p>
         ) : ctx && (
@@ -199,7 +224,7 @@ export function App() {
             {tab === "costcenters" && <Groups ctx={ctx} kind="costcenter" />}
             {tab === "products" && <Groups ctx={ctx} kind="product" />}
             {tab === "entities" && <Entities ctx={ctx} />}
-            <p className="cb-foot">Dollar amounts are list-price estimates from the public Dynatrace rate card, not your contract and not an invoice. Usage in native units is measured from billing usage events. Total {fmtInt(ctx.view.capabilities.length)} capabilities in this window.</p>
+            <p className="cb-foot" data-testid="foot">{settings?.rateInfo ? `Dollar amounts use the contract rate card from ${settings.rateInfo.customer} (${settings.rateInfo.source}) where a rate is mapped, and the public list price, flagged, where it is not. Not an invoice.` : "Dollar amounts are list price estimates from the public Dynatrace rate card, not your contract and not an invoice."} Usage in native units is measured from billing usage events. Total {fmtInt(ctx.view.capabilities.length)} capabilities in this window.</p>
           </>
         )}
       </main>

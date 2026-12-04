@@ -21,6 +21,12 @@ are on track against your commit. App id `my.dynaspend`. It runs on any tenant: 
   events is read as "not consumed", never as "not entitled".
 * **Entities and drill-in**: sortable host and RUM application table; click for per-capability cost, daily trend, Smartscape
   neighbourhood, and deep links (host, Smartscape, Kubernetes, logs, Notebooks).
+* **Rate card (1.3.0)**: upload or paste a customer rate card (.json); the app maps each line to the billing capability it prices
+  (exact, normalized, Assist suggestion you confirm, or a dropdown), shows unit compatibility, then applies it. Contract rates replace
+  list prices everywhere (Overview, ledger, cost centers, products, entities, forecast, exports, intro); usage with no rate stays at list
+  price and is flagged; the minimum annual commitment and contract term drive the commit forecast. Stored per environment as app state,
+  never in the bundle. Format: `claude/skills/dynaspend-rate-card/ratecard.schema.json` and `examples/acme-bourbon.json` (synthetic).
+  The `dynaspend-rate-card` Claude skill (`claude/skills/dynaspend-rate-card/`) applies a card programmatically with `dtctl`.
 * **Settings**: commit, currency, contract dates, prior spend, status band, per-capability rates (reset to list price).
 * **Intro**: an odometer rolls up the real spend of the period, the "DynaSpend" wordmark assembles, an ALLOCATED stamp lands.
   Original WebAudio sounds (mute toggle, persisted). Skip button, Esc / Enter, and `prefers-reduced-motion` skips it.
@@ -54,7 +60,8 @@ The app uses its own platform scopes (declared in `app.config.json`, each with a
 | `storage:entities:read` | entity reads behind Smartscape nodes |
 | `storage:metrics:read` | `dt.billing.*` included-volume metrics (Metrics and Traces ingest deduction) |
 | `settings:objects:read` | read ingest enrichment rules to name the rule that sets a value (optional; skipped silently if refused) |
-| `state:app-states:read`, `state:app-states:write` | save your commit, term and rates (key `dynaspend.settings.v1`) |
+| `state:app-states:read`, `state:app-states:write`, `state:app-states:delete` | save your commit, term and rates (key `dynaspend.settings.v1`) and the customer rate card (key `dynaspend.ratecard.v1`, removed on Remove) |
+| `davis-copilot:conversations:execute` | Dynatrace Assist suggests a billing capability for rate card lines that name matching cannot place (names and units only, never prices). Optional |
 
 **Your user** also needs an IAM policy that allows reading billing usage events and Smartscape. If a read is refused the app does not
 break: it names the missing scope on the page (a 403 on billing stops the load with an explanation; a 403 on Smartscape,

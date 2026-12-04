@@ -8,9 +8,10 @@ import { defaultSettings, makeStore, type StateApi } from "../data/settings";
 
 type Answer = (d: string) => Row[] | Error;
 const h = vi.hoisted((): { answer: Answer; store: unknown } => ({ answer: () => [], store: null }));
+const noCard = { load: () => Promise.resolve({ active: null, where: "none" }), save: () => Promise.resolve("app state"), remove: () => Promise.resolve("app state") };
 vi.mock("../data/runner", () => ({ runDql: (d: string) => { const r = h.answer(d); return r instanceof Error ? Promise.reject(r) : Promise.resolve(r); }, clearQueryCache: () => undefined }));
 vi.mock("../data/settingsApi", () => ({ loadEnrichmentRules: () => Promise.resolve([]) }));
-vi.mock("../data/stateClient", () => ({ get settingsStore() { return h.store; } }));
+vi.mock("../data/stateClient", () => ({ get settingsStore() { return h.store; }, rateCardStore: noCard }));
 
 const { App } = await import("../App");
 

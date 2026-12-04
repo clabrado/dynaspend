@@ -11,10 +11,16 @@ import type { Ctx } from "./types";
 import { SOURCE_LABEL } from "../data/breakdown";
 import { entityDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
+import { rateSourceOf, tagLabel, type EffectiveSettings } from "../data/rateApply";
 import { EntityName, ClusterName } from "../ui/EntityName";
 import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
 
 type Line = LedgerRow & { pool?: boolean };
+
+/** Capabilities in a row that are NOT priced from the card (list-price fallback or entitled without a rate), with their cost. */
+export function fallbackIn(settings: EffectiveSettings, byCapability: Record<string, number>): string[] {
+  return Object.entries(byCapability).filter(([c, v]) => v > 0 && rateSourceOf(settings, c) !== "contract").map(([c]) => c);
+}
 
 export function Ledger({ ctx }: { ctx: Ctx }) {
   const { view, settings, dimensionId } = ctx;
@@ -46,7 +52,10 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
       <span className="cb-src" data-src={r.pool ? "Shared" : r.source}>{r.pool ? "Shared pool" : (SOURCE_LABEL[r.source] ?? r.source)}{r.rule ? <small title={r.rule}>{r.rule}</small> : null}</span>), width: "22%" },
     { key: "direct", label: "Direct", sort: (r) => r.cost, align: "right", render: (r) => fmtMoney(r.cost, cur) },
     ...(ctx.split ? [{ key: "shared", label: "+ Shared", sort: (r: Line) => r.sharedShare, align: "right" as const, render: (r: Line) => fmtMoney(r.sharedShare, cur) }] : []),
-    { key: "total", label: "Total", sort: (r) => r.total, align: "right", render: (r) => <strong>{fmtMoney(r.total, cur)}</strong> },
+    { key: "total", label: "Total", sort: (r) => r.total, align: "right", render: (r) => {
+      const fb = settings.rateInfo ? fallbackIn(settings, r.byCapability) : [];
+      return <><strong>{fmtMoney(r.total, cur)}</strong>{fb.length > 0 && <span className="cb-rate cb-rate-list-fallback cb-rate-inline" title={`List price, not on rate card: ${fb.join(", ")}`} data-testid="rate-list-fallback">List price on {fb.length}</span>}</>;
+    } },
     { key: "share", label: "Share", sort: (r) => (total > 0 ? r.total / total : 0), align: "right", render: (r) => <span className="cb-sharecell"><ShareBar share={total > 0 ? r.total / total : 0} />{fmtPct(total > 0 ? r.total / total : 0)}</span> },
     { key: "hosts", label: "Hosts", sort: (r) => r.hostIds.length, align: "right", render: (r) => (r.hostIds.length ? r.hostIds.length : "") },
   ];
@@ -58,6 +67,11 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
     { key: "total", label: "Total", value: (r) => r.total },
     { key: "share", label: "Share", value: (r) => (total > 0 ? r.total / total : 0) },
     { key: "hosts", label: "Hosts", value: (r) => r.hostIds.length },
+    { key: "rate", label: "Rate source", value: (r) => {
+      if (!settings.rateInfo) return "List price estimate";
+      const fb = fallbackIn(settings, r.byCapability);
+      return fb.length === 0 ? "Contract rate" : `Contract rate; list price, not on rate card: ${fb.join("; ")}`;
+    } },
   ];
   const dimKind = view.dimension.used.dim.kind;
   const ledgerDql = dimKind === "costcenter" || dimKind === "product" ? entityDql(ctx.win, dimKind) : entityDql(ctx.win);
@@ -68,7 +82,7 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
     <section className="cb-ledger" aria-label="Chargeback ledger" data-testid="ledger">
       <div className="cb-ledger-head">
         <h2>Chargeback ledger</h2>
-        <span className="cb-tag" title="Rates are the public Dynatrace list price, not a contract. Edit them in Settings.">List-price estimate</span>
+        <span className="cb-tag" title={settings.rateInfo ? `Contract rates from ${settings.rateInfo.customer}, ${settings.rateInfo.source}. Usage with no rate on the card is at list price and flagged.` : "Rates are the public Dynatrace list price, not a contract. Edit them in Settings."}>{tagLabel(settings)}</span>
         <NotebookAction href={notebookLink(ledgerDql, "Chargeback ledger")} />
       </div>
       <div className="cb-ledger-controls">

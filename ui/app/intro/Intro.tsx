@@ -14,6 +14,8 @@ export interface IntroProps {
   total: number | null;
   currency: string;
   periodLabel: string;
+  /** What the figure is: "list price" (default) or "contract rate". */
+  basis?: string;
   /** Plain error text when the spend could not be measured. */
   error: string | null;
   synth: Synth;
@@ -144,7 +146,7 @@ export function Intro(p: IntroProps) {
       {state.stage === "play" && (
         <div className="ds-stage ds-play" key="play">
           <div className="ds-lead">
-            <div className="ds-label" aria-live="polite">{counting ? `Metered spend, ${p.periodLabel}, list price` : "Measuring spend…"}</div>
+            <div className="ds-label" aria-live="polite">{counting ? `Metered spend, ${p.periodLabel}, ${p.basis ?? "list price"}` : "Measuring spend…"}</div>
             <div className={`ds-number${counting ? " is-on" : ""}`} role="img" aria-label={text || "Measuring spend"} data-testid="spend-figure">{shown}</div>
           </div>
           <Meter fill={counting ? easeOut(prog) : 0} drawn idle={!ready} end={landed ? text : undefined} />

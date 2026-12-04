@@ -5,6 +5,7 @@ import { dayKey, type Row, type DayPoint } from "../data/model";
 import { entityDailyDql, neighbourhoodDql } from "../data/dql";
 import { entityLink, entityLogsDql, entityLogsLink, notebookLink, topologyLink, intentLink } from "../data/deepLinks";
 import { costOf } from "../data/rates";
+import { priceBasis } from "../data/rateApply";
 import { capabilityOf } from "../data/rates";
 import { fmtCompact, fmtMoney, numOrUndef, str } from "../data/format";
 import { runDql } from "../data/runner";
@@ -78,7 +79,7 @@ export function DrillIn({ ctx, back }: { ctx: Ctx; back?: { label: string; onCli
         <button type="button" className="cb-btn" onClick={back ? back.onClick : () => ctx.select(null)} data-testid="drill-close">{back ? back.label : "Back to overview"}</button>
       </div>
       <KpiStrip label="Entity summary">
-        <Kpi label="Estimated cost, this window" accent="green" kind="money" value={<span data-testid="drill-cost">{fmtMoney(cost, cur)}</span>} note="list price" />
+        <Kpi label="Estimated cost, this window" accent="green" kind="money" value={<span data-testid="drill-cost">{fmtMoney(cost, cur)}</span>} note={priceBasis(settings)} />
         {hc && <Kpi label="Cost center" accent="gold" kind="text" value={hc.costcenter.value ?? "Unassigned"} note={`${SOURCE_LABEL[hc.costcenter.source] ?? hc.costcenter.source}${hc.costcenter.rule ? ` · ${hc.costcenter.rule}` : ""}`} />}
         {hc && <Kpi label="Product" accent="violet" kind="text" value={hc.product.value ?? "Unassigned"} note={`${SOURCE_LABEL[hc.product.source] ?? hc.product.source}${hc.product.rule ? ` · ${hc.product.rule}` : ""}`} />}
         {host?.cluster && <Kpi label="K8s cluster" accent="blue" kind="text" value={host.cluster} />}

@@ -1,0 +1,5 @@
+{
+  "extends": "../ui/tsconfig.json",
+  "compilerOptions": { "rootDir": "..", "noEmit": true },
+  "include": ["*.ts", "../ui/app/data/rateApply.ts", "../ui/app/data/rateCard.ts", "../ui/app/data/rateMatch.ts", "../ui/app/data/rates.ts", "../ui/app/data/settings.ts"]
+}

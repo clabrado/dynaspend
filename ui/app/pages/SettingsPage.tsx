@@ -3,7 +3,7 @@ import { LIST_PRICE_ITEMS, defaultRates, unitOf } from "../data/rates";
 import { defaultSettings, validateSettings, type Settings } from "../data/settings";
 import { fmtMoney } from "../data/format";
 
-export function SettingsPage({ settings, where, onSave }: { settings: Settings; where: string; onSave: (s: Settings) => Promise<string> }) {
+export function SettingsPage({ settings, where, onSave, cardActive }: { settings: Settings; where: string; onSave: (s: Settings) => Promise<string>; cardActive?: string | null }) {
   const [draft, setDraft] = useState<Settings>(settings);
   const [msg, setMsg] = useState<string | null>(null);
   const issues = validateSettings(draft);
@@ -21,6 +21,7 @@ export function SettingsPage({ settings, where, onSave }: { settings: Settings; 
     <section className="cb-settings" aria-label="Settings" data-testid="settings">
       <h2>Settings</h2>
       <p className="cb-muted">Saved in {where}. {settings.example && "The commit below is an EXAMPLE seed until you save it."}</p>
+      {cardActive && <p className="cb-warn" role="status" data-testid="card-overrides">The rate card for {cardActive} is active. Its commit, term, currency and rates are used instead of the values below. These values apply again if you remove the card (Rate card tab).</p>}
       <div className="cb-grid">
         {field("commitAmount", "Commit amount", <input id="f-commitAmount" type="number" min="0" step="any" value={Number.isNaN(draft.commitAmount) ? "" : draft.commitAmount} onChange={(e) => set("commitAmount", num(e.target.value))} />)}
         {field("currency", "Currency", <input id="f-currency" maxLength={3} value={draft.currency} onChange={(e) => set("currency", e.target.value.toUpperCase())} />)}

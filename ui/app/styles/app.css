@@ -400,3 +400,48 @@ h3 { margin: 14px 0 8px; }
 .cb-admin-col p { margin: 0; font-size: 13px; }
 .cb-export-actions, .cb-drill-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 @media (max-width: 1180px) { .cb-admin { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- Rate card (1.3.0) ---------------------------------------------------------------------------------------------------- */
+.cb-ratecard { display: block; }
+.cb-active { border: 1px solid var(--ds-line2); border-left: 3px solid var(--ds-green); border-radius: 10px; padding: 12px 14px; background: rgba(46, 229, 157, .05); margin: 10px 0; }
+.cb-active-head { display: flex; align-items: center; gap: 10px; }
+.cb-active-head h3 { margin: 0; }
+.cb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 22px; margin: 10px 0; }
+.cb-facts > div { min-width: 0; }
+.cb-facts dt { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ds-muted); }
+.cb-facts dd { margin: 2px 0 0; font-size: 15px; overflow-wrap: anywhere; }
+.cb-facts dd small { display: block; }
+.cb-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; padding: 0; }
+.cb-upload { display: grid; gap: 10px; max-width: 920px; }
+.cb-upload textarea { width: 100%; font-family: var(--ds-mono); font-size: 12px; color: var(--ds-fg); background: rgba(5, 10, 28, .7); border: 1px solid var(--ds-line2); border-radius: 8px; padding: 8px; resize: vertical; }
+.cb-upload input[type="file"] { font-size: 13px; color: var(--ds-muted); }
+.cb-errors { border: 1px solid var(--ds-coral); border-left-width: 3px; border-radius: 8px; padding: 10px 14px; margin: 10px 0; background: rgba(255, 92, 112, .08); }
+.cb-errors ul { margin: 6px 0 0; padding-left: 18px; }
+.cb-errors code { font-family: var(--ds-mono); font-size: 12px; }
+.cb-tablewrap { overflow-x: auto; }
+.cb-preview td { vertical-align: top; }
+.cb-preview select { max-width: 330px; width: 100%; background: rgba(5, 10, 28, .8); color: var(--ds-fg); border: 1px solid var(--ds-line2); border-radius: 6px; padding: 4px 6px; font-size: 13px; }
+.cb-preview small { display: block; margin-top: 3px; }
+.cb-assist { color: var(--ds-cyan); }
+.cb-mini { padding: 3px 9px; font-size: 12px; margin-left: 8px; }
+.cb-rate { display: inline-block; font-size: 11px; line-height: 1.5; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ds-line2); color: var(--ds-fg); white-space: nowrap; }
+.cb-rate-contract { border-color: rgba(46, 229, 157, .55); background: rgba(46, 229, 157, .12); }
+.cb-rate-list-fallback { border-color: rgba(255, 162, 74, .7); background: rgba(255, 162, 74, .14); }
+.cb-rate-entitled-no-rate { border-color: rgba(139, 92, 246, .8); background: rgba(139, 92, 246, .18); }
+.cb-rate-list { color: var(--ds-muted); }
+.cb-status-pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--ds-line2); }
+.cb-status-pill.is-applied { border-color: rgba(46, 229, 157, .55); background: rgba(46, 229, 157, .12); }
+.cb-status-pill.is-unmapped { border-color: rgba(255, 162, 74, .7); background: rgba(255, 162, 74, .12); }
+.cb-status-pill.is-unit-mismatch, .cb-status-pill.is-conflict { border-color: var(--ds-coral); background: rgba(255, 92, 112, .12); }
+@media (max-width: 700px) { .cb-preview select { max-width: 220px; } .cb-facts { grid-template-columns: 1fr 1fr; } }
+.cb-ledger td .cb-rate { white-space: nowrap; }
+@media (max-width: 700px) {
+  .cb-preview, .cb-preview tbody, .cb-preview tr, .cb-preview td { display: block; width: 100%; }
+  .cb-preview thead { display: none; }
+  .cb-preview tr { border: 1px solid var(--ds-line); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+  .cb-preview td { border: 0; padding: 3px 0; }
+  .cb-preview td::before { content: attr(data-label); display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ds-muted); }
+  .cb-preview td[data-label="Billing unit"]:empty { display: none; }
+  .cb-preview select { max-width: none; }
+}
+.cb-rate-inline { display: block; width: fit-content; margin: 2px 0 0 auto; }

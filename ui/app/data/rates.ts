@@ -60,6 +60,9 @@ const UNPRICED_UNITS: Record<string, { unit: string; divisor: number }> = {
   "Digital Experience Monitoring - Retain": { unit: "GiB-days", divisor: GIB_DAY },
 };
 
+/** Every billing event type the app knows a unit for (priced or not). Files types roll up into Events, so they are not offered as targets. */
+export const KNOWN_TYPES: readonly string[] = [...LIST_PRICE_ITEMS.map((i) => i.type), ...Object.keys(UNPRICED_UNITS)].filter((t) => !/^Files - /.test(t));
+
 const BY_TYPE = new Map(LIST_PRICE_ITEMS.map((i) => [i.type, i]));
 
 /** Files types roll up into the matching Events capability. */

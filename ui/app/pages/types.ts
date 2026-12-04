@@ -1,7 +1,7 @@
 import type { HostInfo } from "../data/allocation";
 import type { PeriodRaw } from "../data/load";
 import type { PeriodWindow } from "../data/period";
-import type { Settings } from "../data/settings";
+import type { EffectiveSettings } from "../data/rateApply";
 import type { EnrichmentRule } from "../data/rules";
 import type { View } from "../data/view";
 import type { SpendFilter } from "../data/filter";
@@ -14,7 +14,7 @@ export type GroupSel = { kind: "costcenter" | "product"; key: string };
 export interface Ctx {
   view: View;
   win: PeriodWindow;
-  settings: Settings;
+  settings: EffectiveSettings;
   hosts: ReadonlyMap<string, HostInfo>;
   clusterIds: ReadonlyMap<string, string>;
   rules: readonly EnrichmentRule[];

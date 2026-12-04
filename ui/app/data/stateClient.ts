@@ -14,3 +14,13 @@ function localApi(): LocalApi | null {
 }
 
 export const settingsStore: SettingsStore = makeStore(appState, localApi());
+
+// ---- Rate card store -------------------------------------------------------------------------------------------------------
+// The card is stored as cross-user APP STATE (key dynaspend.ratecard.v1): it is environment-wide configuration that every user of
+// the app must see, so user-app-states (per user) would be wrong. It never goes in the bundle or the repo.
+import { deleteAppStateKey, makeRateCardStore, type RateCardStore } from "./rateCardStore";
+
+export const rateCardStore: RateCardStore = makeRateCardStore(
+  { ...appState, async remove(key) { await deleteAppStateKey(() => stateClient.deleteAppState({ key })); } },
+  localApi(),
+);

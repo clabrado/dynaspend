@@ -16,6 +16,7 @@ import { EntityName, ClusterName } from "../ui/EntityName";
 import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
 import { entityDayDql, entityDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
+import { rateSourceOf, SOURCE_LABEL as SOURCE_LABEL_RATE } from "../data/rateApply";
 import { chargebackCsv, chargebackMarkdown, copyText, downloadText, type ChargebackSummary } from "../data/export";
 
 const COPY = {
@@ -165,7 +166,7 @@ function ChargebackActions({ ctx, row, periodTotal }: { ctx: Ctx; row: GroupRow;
     periodTotal,
     products: row.others.map((p) => ({ name: p.name, spend: p.cost })),
     hosts: row.entities.map((e) => ({ name: e.name, id: e.id, spend: e.cost })),
-    capabilities: Object.entries(row.byCapability).sort((a, b) => b[1] - a[1]).map(([name, spend]) => ({ name, spend })),
+    capabilities: Object.entries(row.byCapability).sort((a, b) => b[1] - a[1]).map(([name, spend]) => ({ name, spend, rateSource: SOURCE_LABEL_RATE[rateSourceOf(ctx.settings, name)] })),
   });
   const slug = row.label.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "costcenter";
   const onCopy = async (fmt: "md" | "csv") => {

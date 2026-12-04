@@ -13,6 +13,7 @@ import { NotebookAction } from "../ui/TableTools";
 import { baseDailyDql, baseTotalsDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
 import type { Ctx } from "./types";
+import { priceBasis, tagLabel } from "../data/rateApply";
 
 const STATUS_ACCENT = { Under: "blue", At: "green", Over: "coral" } as const;
 
@@ -36,7 +37,7 @@ export function Overview({ ctx, periodLabel, meter, allow, onOpenGroup }: { ctx:
     <div className="cb-stack" data-testid="overview">
       {allow}
       <KpiStrip label="Spend summary">
-        <Kpi label={`Spend, ${periodLabel.toLowerCase()}`} accent="green" kind="money" value={fmtMoney(view.total, cur)} note={`${fmtMoney(perDay, cur)} a day on average · list price`} testId="kpi-spend" />
+        <Kpi label={`Spend, ${periodLabel.toLowerCase()}`} accent="green" kind="money" value={fmtMoney(view.total, cur)} note={`${fmtMoney(perDay, cur)} a day on average · ${priceBasis(settings)}`} testId="kpi-spend" />
         <Kpi label="Run rate, last 7 days" accent="blue" value={f?.runRate7 != null ? `${fmtMoney(f.runRate7, cur)}` : "n/a"} note={f?.runRate7 != null ? "per day" : "not measured"} testId="kpi-rate" />
         <Kpi label="Commit" accent={f?.status ? STATUS_ACCENT[f.status] : "violet"} kind="text" value={f?.status ? `${f.status} commit` : "No forecast"}
           note={f && f.projected !== null && f.ratio !== null ? `projected ${fmtPct(f.ratio, 0)} at term end` : "set the term in Settings"} testId="kpi-commit" />
@@ -52,7 +53,7 @@ export function Overview({ ctx, periodLabel, meter, allow, onOpenGroup }: { ctx:
       <AdminInsights ctx={ctx} changes={ctx.changes} />
       <div className="cb-row2">
         <section className="cb-panel" aria-label="Where the money goes" data-testid="cap-donut">
-          <div className="cb-panel-head"><h2>Where it goes</h2><span className="cb-tag">List-price estimate</span><NotebookAction href={notebookLink(baseTotalsDql(win), "Spend by capability")} /></div>
+          <div className="cb-panel-head"><h2>Where it goes</h2><span className="cb-tag">{tagLabel(settings)}</span><NotebookAction href={notebookLink(baseTotalsDql(win), "Spend by capability")} /></div>
           <div className="cb-donutwrap">
             <Donut slices={slices} centre={fmtMoney(view.total, cur, { compact: true })} sub={periodLabel.toLowerCase()} caption={`Spend by capability, ${fmtMoney(view.total, cur)}`} size={190} />
             <ul className="cb-donutleg">

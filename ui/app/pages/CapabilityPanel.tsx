@@ -8,21 +8,29 @@ import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
 import { AppName } from "../ui/EntityName";
 import { baseTotalsDql, entityDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
+import { priceBasis, rateSourceOf, SOURCE_LABEL, type RateSource } from "../data/rateApply";
+
+export function RateChip({ source }: { source: RateSource }) {
+  return <span className={`cb-rate cb-rate-${source}`} title={SOURCE_LABEL[source]} data-testid={`rate-${source}`}>{source === "contract" ? "Contract" : source === "entitled-no-rate" ? "Entitled, no rate" : source === "list-fallback" ? "List price" : "List"}</span>;
+}
 
 export function CapabilityPanel({ ctx }: { ctx: Ctx }) {
   const { view, settings } = ctx;
   const cur = settings.currency;
+  const basis = priceBasis(settings);
   const capExport: ExportCol<CapabilityRow>[] = [
     { key: "cap", label: "Capability", value: (r) => r.capability },
     { key: "usage", label: "Usage", value: (r) => r.native },
     { key: "unit", label: "Unit", value: (r) => r.unit },
-    { key: "cost", label: "Est. cost", value: (r) => r.cost },
+    { key: "cost", label: basis === "contract rate" ? "Cost" : "Est. cost", value: (r) => r.cost },
+    { key: "src", label: "Rate source", value: (r) => SOURCE_LABEL[rateSourceOf(settings, r.capability)] },
     { key: "share", label: "Share", value: (r) => r.share },
   ];
   const cols: Column<CapabilityRow>[] = [
-    { key: "cap", label: "Capability", sort: (r) => r.capability, render: (r) => r.capability, width: "40%" },
+    { key: "cap", label: "Capability", sort: (r) => r.capability, render: (r) => r.capability, width: "34%" },
     { key: "usage", label: "Usage", sort: (r) => r.native, align: "right", render: (r) => <>{fmtCompact(r.native)} <small className="cb-unit">{r.unit}</small></> },
-    { key: "cost", label: "Est. cost", sort: (r) => r.cost, align: "right", render: (r) => (r.cost === null ? <span className="cb-muted" title="No rate for this capability">no rate</span> : <strong>{fmtMoney(r.cost, cur)}</strong>) },
+    { key: "cost", label: basis === "contract rate" ? "Cost" : "Est. cost", sort: (r) => r.cost, align: "right", render: (r) => (r.cost === null ? <span className="cb-muted" title="No rate for this capability">no rate</span> : <strong>{fmtMoney(r.cost, cur)}</strong>) },
+    ...(settings.rateInfo ? [{ key: "src", label: "Rate", sort: (r: CapabilityRow) => rateSourceOf(settings, r.capability), render: (r: CapabilityRow) => <RateChip source={rateSourceOf(settings, r.capability)} /> }] : []),
     { key: "share", label: "Share", sort: (r) => r.share, align: "right", render: (r) => (r.share === null ? "" : <span className="cb-sharecell"><ShareBar share={r.share} />{fmtPct(r.share)}</span>) },
   ];
   return (

@@ -1,6 +1,6 @@
 {
   "name": "my-dynaspend",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "private": true,
   "description": "DynaSpend: live Dynatrace Platform Subscription spend by capability, cost center and entity, commit burn-down forecast, recommendations",
   "scripts": {
@@ -8,9 +8,10 @@
     "start": "dt-app dev",
     "info": "dt-app info",
     "lint": "eslint .",
-    "typecheck": "tsc -p ui/tsconfig.json --noEmit && tsc -p scripts/tsconfig.json --noEmit",
+    "typecheck": "tsc -p ui/tsconfig.json --noEmit && tsc -p scripts/tsconfig.json --noEmit && tsc -p api/tsconfig.json --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm test && npm run contrast",
+    "build-skill": "esbuild scripts/ratecard-cli.ts --bundle --platform=node --format=esm --outfile=claude/skills/dynaspend-rate-card/scripts/dynaspend-rate-card.mjs --log-level=warning --banner:js=\"#!/usr/bin/env node\"",
     "contrast": "node scripts/contrast.mjs",
     "emit-dql": "esbuild scripts/emit-dql.ts --bundle --platform=node --format=esm --outfile=dist/emit-dql.mjs --log-level=warning && node dist/emit-dql.mjs",
     "capture-fixtures": "esbuild scripts/capture-fixtures.ts --bundle --platform=node --format=esm --outfile=dist/capture-fixtures.mjs --log-level=warning && node dist/capture-fixtures.mjs",

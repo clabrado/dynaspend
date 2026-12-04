@@ -2,7 +2,7 @@
   "$schema": "./.dt-app/app.config.schema.json",
   "app": {
     "name": "DynaSpend",
-    "version": "1.2.2",
+    "version": "1.3.0",
     "description": "DPS spend by capability, cost center and entity, with commit forecast",
     "id": "my.dynaspend",
     "icon": "./ui/assets/icon/dynaspend.svg",
@@ -37,11 +37,19 @@
       },
       {
         "name": "state:app-states:read",
-        "comment": "Read the saved settings (commit, term, rates)"
+        "comment": "Read the saved settings (commit, term, rates) and the customer rate card"
       },
       {
         "name": "state:app-states:write",
-        "comment": "Save the settings (commit, term, rates)"
+        "comment": "Save the settings (commit, term, rates) and the customer rate card (key dynaspend.ratecard.v1)"
+      },
+      {
+        "name": "state:app-states:delete",
+        "comment": "Remove the customer rate card (revert to list prices)"
+      },
+      {
+        "name": "davis-copilot:conversations:execute",
+        "comment": "Dynatrace Assist (Davis CoPilot): suggest which billing capability an unmatched rate card line prices. Sends capability names and units only, never prices. Optional: without it the user maps lines by hand."
       }
     ]
   },

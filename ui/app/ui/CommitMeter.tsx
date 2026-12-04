@@ -2,7 +2,7 @@
 // today marker. The status word and run rate sit beside it.
 import React from "react";
 import type { Forecast } from "../data/forecast";
-import type { Settings } from "../data/settings";
+import { priceBasis, type EffectiveSettings } from "../data/rateApply";
 import { fmtDate, fmtMoney, fmtPct } from "../data/format";
 
 export interface MeterGeometry {
@@ -23,7 +23,7 @@ export function meterGeometry(f: Forecast): MeterGeometry {
 
 const STATUS_WORD = { Under: "Under commit", At: "At commit", Over: "Over commit" } as const;
 
-export function CommitMeter({ forecast, settings, loading, onSettings }: { forecast: Forecast | null; settings: Settings; loading: boolean; onSettings: () => void }) {
+export function CommitMeter({ forecast, settings, loading, onSettings }: { forecast: Forecast | null; settings: EffectiveSettings; loading: boolean; onSettings: () => void }) {
   const cur = settings.currency;
   if (!forecast) {
     return (
@@ -40,8 +40,9 @@ export function CommitMeter({ forecast, settings, loading, onSettings }: { forec
     <section className="cb-meter" aria-label="Commit meter" data-testid="meter" data-status={status ?? "unknown"}>
       <div className="cb-meter-head">
         <h2>Commit meter</h2>
+        {settings.rateInfo && <span className="cb-tag" data-testid="meter-card-tag" title="Commit and term come from the active rate card, not from Settings.">Commit from rate card</span>}
         {settings.example && <button type="button" className="cb-tag cb-tag-example" onClick={onSettings} data-testid="example-tag">EXAMPLE commit. Edit in Settings.</button>}
-        <span className="cb-muted">Term {settings.termStart} to {settings.termEnd}. Amounts are list-price estimates in {cur}.</span>
+        <span className="cb-muted">{settings.rateInfo ? `Contract year ${settings.termStart} to ${settings.termEnd} (term ${settings.rateInfo.termStart} to ${settings.rateInfo.termEnd}), from the rate card. Amounts are the ${priceBasis(settings)} in ${cur}.` : `Term ${settings.termStart} to ${settings.termEnd}. Amounts are the ${priceBasis(settings)} in ${cur}.`}</span>
       </div>
       <div className="cb-meter-body">
         <div className={`cb-status cb-${tone}`} data-testid="status">
