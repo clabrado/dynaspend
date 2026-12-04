@@ -18,6 +18,8 @@ Puts a customer rate card into the DynaSpend app's store on a tenant, so every d
 
 ## Card format
 
+**Two shapes are accepted and normalized to one.** (1) The order form shape below. (2) The output of the `dps-rate-card` pull skill, used directly with no conversion (`examples/acme-bourbon-dps.json`, synthetic): it has `sources[{file, order, order_type, order_effective, rate_rows}]` instead of a `source` string (the skill derives `source` as "Order Form <file> (order <n>, <type>, effective <date>)", joined with "; "), `salesforce_account_id`, `generated`, `rates[].source_file`, `entitled_without_rate_in_order_form` as a plain array of billing type names, and a `dynaspend{}` settings block. The `dynaspend` block is informational: it is never used for the math, and a warning is printed if its commit, currency or term disagree with the card. At least one of `source` / `sources` is required. Other unknown fields are warnings, not errors.
+
 The contract is the structure in `examples/acme-bourbon.json` (synthetic): `customer`, `source`, `currency`, `contract_term{start,end}`, `minimum_annual_commitment`, `pricing_note`, `rates[{category, capability, unit_quantity, unit_of_measure, price_per_block, price_per_unit}]`, optional `entitled_without_rate_in_order_form{note, capabilities[]}`. JSON Schema: `ratecard.schema.json`. The validator also checks `price_per_unit ≈ price_per_block / unit_quantity` (0.5 %), ISO dates with start before end, non-negative prices, and no duplicate capabilities. Errors are addressed like `rates[3].price_per_unit: expected number`.
 
 ## Run it

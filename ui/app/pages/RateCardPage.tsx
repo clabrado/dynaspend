@@ -96,6 +96,9 @@ export function RateCardPage({ active, where, effective, seen, appliedBy, onAppl
             <div><dt>Applied</dt><dd>{info.appliedAt ? fmtDate(info.appliedAt) : "unknown"}<small>by {info.appliedBy}, through the {info.via === "skill" ? "skill" : "app"}</small></dd></div>
             <div><dt>Lines</dt><dd>{info.contractTypes.length} priced<small>{Object.entries(counts).map(([k, v]) => `${v} ${METHOD_LABEL[k]?.toLowerCase() ?? k}`).join(", ")}</small></dd></div>
           </dl>
+          {active.card.sources && active.card.sources.length > 0 && (
+            <ul className="cb-muted cb-note cb-sources" data-testid="card-sources">{active.card.sources.map((s) => <li key={s.file}>{s.file}{s.order_type || s.order ? ` (${[s.order_type, s.order ? `order ${s.order}` : ""].filter(Boolean).join(", ")})` : ""}{s.rate_rows !== undefined ? `, ${s.rate_rows} rate rows` : ""}</li>)}</ul>
+          )}
           {active.card.pricing_note && <p className="cb-muted cb-note" data-testid="pricing-note">{active.card.pricing_note}</p>}
           <p className="cb-muted cb-note">While this card is active, the commit, term and currency come from the card, and the commit forecast uses its minimum annual commitment for the current contract year. The commit fields in Settings apply again when you remove the card.</p>
           {info.currencyNote && <p className="cb-warn" role="status">{info.currencyNote}</p>}

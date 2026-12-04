@@ -1,0 +1,342 @@
+{
+  "customer": "Acme Bourbon",
+  "salesforce_account_id": "001000000000000AAA",
+  "generated": "2026-12-04",
+  "currency": "USD",
+  "contract_term": {
+    "start": "2025-03-15",
+    "end": "2028-03-14"
+  },
+  "minimum_annual_commitment": 362500.0,
+  "sources": [
+    {
+      "file": "Acme Bourbon DPS Order Form (fully executed).pdf",
+      "order": "00000001",
+      "order_type": "New",
+      "order_effective": "2025-03-15",
+      "rate_rows": 30
+    }
+  ],
+  "rates": [
+    {
+      "category": "Host Monitoring",
+      "capability": "Full-Stack Monitoring - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "memory-gibibyte-hours",
+      "price_per_block": 876.16,
+      "price_per_unit": 0.0087616,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Host Monitoring",
+      "capability": "Infrastructure Monitoring - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "host-hours",
+      "price_per_block": 2497.97,
+      "price_per_unit": 0.0249797,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Host Monitoring",
+      "capability": "Foundation & Discovery - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "host-hours",
+      "price_per_block": 863.74,
+      "price_per_unit": 0.0086374,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Host Monitoring",
+      "capability": "Mainframe Monitoring - SaaS",
+      "unit_quantity": 10000,
+      "unit_of_measure": "MSU-hours",
+      "price_per_block": 898.68,
+      "price_per_unit": 0.089868,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Container Monitoring",
+      "capability": "Kubernetes Platform Monitoring - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "pod-hours",
+      "price_per_block": 127.12,
+      "price_per_unit": 0.0012712,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Application Security Protection",
+      "capability": "Runtime Vulnerability Analytics - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "memory-gibibyte-hours",
+      "price_per_block": 206.14,
+      "price_per_unit": 0.0020614,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Application Security Protection",
+      "capability": "Runtime Application Protection - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "memory-gibibyte-hours",
+      "price_per_block": 197.16,
+      "price_per_unit": 0.0019716,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Digital Experience Monitoring with Insights",
+      "capability": "Real User Monitoring with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "sessions",
+      "price_per_block": 222.95,
+      "price_per_unit": 0.0022295,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Digital Experience Monitoring with Insights",
+      "capability": "Real User Monitoring with Session Replay & Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "session replay captures",
+      "price_per_block": 439.32,
+      "price_per_unit": 0.0043932,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Digital Experience Monitoring with Insights",
+      "capability": "Real User Monitoring Property with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "property-sessions",
+      "price_per_block": 8.79,
+      "price_per_unit": 8.79e-05,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Digital Experience Monitoring with Insights",
+      "capability": "Browser Monitor or Clickpath with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "synthetic actions",
+      "price_per_block": 444.73,
+      "price_per_unit": 0.0044473,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Digital Experience Monitoring with Insights",
+      "capability": "HTTP Monitor with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "synthetic requests",
+      "price_per_block": 107.33,
+      "price_per_unit": 0.0010733,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Digital Experience Monitoring with Insights",
+      "capability": "Third-Party Synthetic API Ingestion with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "third-party synthetic results",
+      "price_per_block": 108.96,
+      "price_per_unit": 0.0010896,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Metrics powered by Grail",
+      "capability": "Metrics - Ingest & Process - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "metric data points",
+      "price_per_block": 93.67,
+      "price_per_unit": 9.367e-07,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Metrics powered by Grail",
+      "capability": "Metrics - Retain - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibyte-days",
+      "price_per_block": 599.09,
+      "price_per_unit": 0.00059909,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Metrics powered by Grail",
+      "capability": "Metrics - Query - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibytes-scanned",
+      "price_per_block": 0.0,
+      "price_per_unit": 0.0,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Logs powered by Grail",
+      "capability": "Log Management & Analytics - Ingest & Process - SaaS",
+      "unit_quantity": 10000,
+      "unit_of_measure": "gibibytes",
+      "price_per_block": 1692.19,
+      "price_per_unit": 0.169219,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Logs powered by Grail",
+      "capability": "Log Management & Analytics - Retain - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibyte-days",
+      "price_per_block": 643.27,
+      "price_per_unit": 0.00064327,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Logs powered by Grail",
+      "capability": "Log Management & Analytics - Query - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibytes-scanned",
+      "price_per_block": 2969.03,
+      "price_per_unit": 0.00296903,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Logs powered by Grail",
+      "capability": "Log Management & Analytics - Retain with Included Queries - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibyte-days",
+      "price_per_block": 16562.37,
+      "price_per_unit": 0.01656237,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Events powered by Grail",
+      "capability": "Events - Ingest & Process - SaaS",
+      "unit_quantity": 10000,
+      "unit_of_measure": "gibibytes",
+      "price_per_block": 1711.71,
+      "price_per_unit": 0.171171,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Events powered by Grail",
+      "capability": "Events - Retain - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibyte-days",
+      "price_per_block": 467.92,
+      "price_per_unit": 0.00046792,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Events powered by Grail",
+      "capability": "Events - Query - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibytes-scanned",
+      "price_per_block": 2714.86,
+      "price_per_unit": 0.00271486,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Automation",
+      "capability": "Automation Workflow - SaaS",
+      "unit_quantity": 10000,
+      "unit_of_measure": "workflow-hours",
+      "price_per_block": 272.91,
+      "price_per_unit": 0.027291,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "AppEngine Functions",
+      "capability": "AppEngine Functions - Small - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "invocations",
+      "price_per_block": 920.39,
+      "price_per_unit": 0.00092039,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Platform Extensions",
+      "capability": "Custom Metrics Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "metric data points",
+      "price_per_block": 122.2,
+      "price_per_unit": 1.222e-06,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Platform Extensions",
+      "capability": "Log Monitoring Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "log records",
+      "price_per_block": 90.38,
+      "price_per_unit": 9.038e-07,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Platform Extensions",
+      "capability": "Custom Traces Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "spans",
+      "price_per_block": 115.01,
+      "price_per_unit": 1.1501e-06,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Platform Extensions",
+      "capability": "Custom Events Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "custom events",
+      "price_per_block": 148.63,
+      "price_per_unit": 1.4863e-06,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    },
+    {
+      "category": "Platform Extensions",
+      "capability": "Serverless Functions Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "invocations",
+      "price_per_block": 259.47,
+      "price_per_unit": 2.5947e-06,
+      "source_file": "Acme Bourbon DPS Order Form (fully executed).pdf"
+    }
+  ],
+  "entitled_without_rate_in_order_form": [
+    "Code Monitoring",
+    "Security Posture Management",
+    "Traces - Ingest & Process",
+    "Traces - Retain",
+    "Traces - Query",
+    "Data Egress",
+    "Database Monitoring",
+    "AI Units"
+  ],
+  "dynaspend": {
+    "commitAmount": 362500.0,
+    "currency": "USD",
+    "termStart": "2025-03-15",
+    "termEnd": "2028-03-14",
+    "rates": {
+      "Full-Stack Monitoring": 0.0087616,
+      "Infrastructure Monitoring": 0.0249797,
+      "Foundation & Discovery": 0.0086374,
+      "Mainframe Monitoring": 0.089868,
+      "Kubernetes Platform Monitoring": 0.0012712,
+      "Runtime Vulnerability Analytics": 0.0020614,
+      "Runtime Application Protection": 0.0019716,
+      "Real User Monitoring with Insights": 0.0022295,
+      "Real User Monitoring with Session Replay & Insights": 0.0043932,
+      "Real User Monitoring Property with Insights": 8.79e-05,
+      "Browser Monitor or Clickpath with Insights": 0.0044473,
+      "HTTP Monitor with Insights": 0.0010733,
+      "Third-Party Synthetic API Ingestion with Insights": 0.0010896,
+      "Metrics - Ingest & Process": 9.367e-07,
+      "Metrics - Retain": 0.00059909,
+      "Metrics - Query": 0.0,
+      "Log Management & Analytics - Ingest & Process": 0.169219,
+      "Log Management & Analytics - Retain": 0.00064327,
+      "Log Management & Analytics - Query": 0.00296903,
+      "Log Management & Analytics - Retain with Included Queries": 0.01656237,
+      "Events - Ingest & Process": 0.171171,
+      "Events - Retain": 0.00046792,
+      "Events - Query": 0.00271486,
+      "Automation Workflow": 0.027291,
+      "AppEngine Functions - Small": 0.00092039,
+      "Custom Metrics Classic": 1.222e-06,
+      "Log Monitoring Classic": 9.038e-07,
+      "Custom Traces Classic": 1.1501e-06,
+      "Custom Events Classic": 1.4863e-06,
+      "Serverless Functions Classic": 2.5947e-06
+    },
+    "example": false,
+    "setupDone": true
+  }
+}

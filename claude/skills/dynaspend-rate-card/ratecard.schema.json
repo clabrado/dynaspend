@@ -1,11 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DynaSpend customer rate card",
-  "description": "Structure only. The validator (ui/app/data/rateCard.ts) also checks: price_per_unit equals price_per_block / unit_quantity within 0.5 percent (zero allowed), contract_term.start before end, real calendar dates, no duplicate capabilities.",
+  "description": "Structure only. Accepts the order form shape and the dps-rate-card skill output (extra fields salesforce_account_id, generated, sources[], dynaspend{}, rates[].source_file; entitled_without_rate_in_order_form as an array of names). The validator (ui/app/data/rateCard.ts) also checks: source or sources present, price_per_unit equals price_per_block / unit_quantity within 0.5 percent (zero allowed), contract_term.start before end, real calendar dates, no duplicate capabilities. Unknown fields are warnings.",
   "type": "object",
   "required": [
     "customer",
-    "source",
     "currency",
     "contract_term",
     "minimum_annual_commitment",
@@ -42,7 +41,10 @@
       }
     },
     "minimum_annual_commitment": {
-      "type": "number",
+      "type": [
+        "number",
+        "null"
+      ],
       "minimum": 0
     },
     "pricing_note": {
@@ -85,27 +87,96 @@
           "price_per_unit": {
             "type": "number",
             "minimum": 0
+          },
+          "source_file": {
+            "type": "string"
           }
         }
       }
     },
     "entitled_without_rate_in_order_form": {
-      "type": "object",
-      "required": [
-        "capabilities"
-      ],
-      "properties": {
-        "note": {
-          "type": "string"
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "capabilities"
+          ],
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         },
-        "capabilities": {
+        {
           "type": "array",
           "items": {
             "type": "string",
             "minLength": 1
           }
         }
+      ]
+    },
+    "salesforce_account_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "generated": {
+      "type": "string"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "order": {
+            "type": "string"
+          },
+          "order_type": {
+            "type": "string"
+          },
+          "order_effective": {
+            "type": "string"
+          },
+          "rate_rows": {
+            "type": "number"
+          }
+        }
       }
+    },
+    "dynaspend": {
+      "type": "object",
+      "description": "Informational only; ignored for the math."
+    },
+    "origin": {
+      "type": "string"
     }
-  }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "source"
+      ]
+    },
+    {
+      "required": [
+        "sources"
+      ]
+    }
+  ]
 }

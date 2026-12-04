@@ -26,7 +26,8 @@ are on track against your commit. App id `my.dynaspend`. It runs on any tenant: 
   list prices everywhere (Overview, ledger, cost centers, products, entities, forecast, exports, intro); usage with no rate stays at list
   price and is flagged; the minimum annual commitment and contract term drive the commit forecast. Stored per environment as app state,
   never in the bundle. Format: `claude/skills/dynaspend-rate-card/ratecard.schema.json` and `examples/acme-bourbon.json` (synthetic).
-  The `dynaspend-rate-card` Claude skill (`claude/skills/dynaspend-rate-card/`) applies a card programmatically with `dtctl`.
+  The upload (and the skill) also accept the JSON written by the `dps-rate-card` pull skill directly (`examples/acme-bourbon-dps.json`: `sources[]`, an
+  entitled name array, and an informational `dynaspend` block that is ignored for the math). The `dynaspend-rate-card` Claude skill (`claude/skills/dynaspend-rate-card/`) applies a card programmatically with `dtctl`.
 * **Settings**: commit, currency, contract dates, prior spend, status band, per-capability rates (reset to list price).
 * **Intro**: an odometer rolls up the real spend of the period, the "DynaSpend" wordmark assembles, an ALLOCATED stamp lands.
   Original WebAudio sounds (mute toggle, persisted). Skip button, Esc / Enter, and `prefers-reduced-motion` skips it.

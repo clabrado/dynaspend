@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import acme from "./fixtures/acme-bourbon.json";
+import dpsFixture from "./fixtures/acme-bourbon-dps.json";
 import { validateRateCardValue } from "../data/rateCard";
 import { candidateTypes, matchDeterministic } from "../data/rateMatch";
 import { applyCard, contractYear, parseActiveCard, priceBasis, priceNote, rateSourceOf, serializeActiveCard, RATE_CARD_KEY, type ActiveCard } from "../data/rateApply";
@@ -143,5 +144,21 @@ describe("stored value and store", () => {
   it("deleting a card that is already gone is fine", async () => {
     await expect(deleteAppStateKey(() => Promise.reject(new Error("Not found")))).resolves.toBeUndefined();
     await expect(deleteAppStateKey(() => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
+  });
+});
+
+describe("dps-rate-card shape end to end", () => {
+  const dpsCard = validateRateCardValue(dpsFixture).card!;
+  it("maps and prices the same as the order form shape, and entitled names without - SaaS still match", () => {
+    const a = applyCard(base, { ...active(), card: dpsCard, mapping: matchDeterministic(dpsCard, candidateTypes(SEEN)) }, SEEN, NOW);
+    expect(a.rates).toEqual(eff.rates);
+    expect(a.rateInfo?.entitledTypes).toEqual(eff.rateInfo?.entitledTypes);
+    expect(a.rateInfo?.entitledTypes).toEqual(expect.arrayContaining(["Traces - Ingest & Process", "AI Units"]));
+    expect(a.rateInfo?.source).toMatch(/^Order Form Acme Bourbon DPS Order Form/);
+    expect(rateSourceOf(a, "Traces - Query")).toBe("entitled-no-rate");
+  });
+  it("round-trips through the stored value with sources kept", () => {
+    const back = parseActiveCard(serializeActiveCard({ ...active(), card: dpsCard }));
+    expect(back?.card.sources?.[0]?.file).toMatch(/Acme Bourbon DPS Order Form/);
   });
 });

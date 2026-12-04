@@ -4,6 +4,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import acme from "./fixtures/acme-bourbon.json";
+import dpsFixture from "./fixtures/acme-bourbon-dps.json";
 import type { Row } from "../data/model";
 import { defaultSettings, makeStore } from "../data/settings";
 import { makeRateCardStore } from "../data/rateCardStore";
@@ -151,5 +152,19 @@ describe("manual upload", () => {
     fireEvent.change(within(row).getByTestId("map-select"), { target: { value: "Full-Stack Monitoring" } });
     expect(row.getAttribute("data-status")).toBe("conflict");
     expect((screen.getByTestId<HTMLButtonElement>("apply-card")).disabled).toBe(true);
+  });
+  it("accepts the dps-rate-card output directly: applies it and shows its order form files", async () => {
+    const st = mem();
+    h.cards = makeRateCardStore(st, null);
+    h.assist = () => Promise.resolve({ status: "unavailable", reason: "Assist did not answer" } satisfies AssistOutcome);
+    await paste(JSON.stringify(dpsFixture));
+    await screen.findByTestId("preview");
+    expect(screen.queryByTestId("card-errors")).toBeNull();
+    expect(screen.getByTestId("preview").textContent).toMatch(/Order Form Acme Bourbon DPS Order Form/);
+    fireEvent.click(screen.getByTestId("apply-card"));
+    await waitFor(() => expect(st.m.has(RATE_CARD_KEY)).toBe(true));
+    expect((await screen.findByTestId("card-sources")).textContent).toMatch(/Acme Bourbon DPS Order Form \(fully executed\)\.pdf \(New, order 00000001\), 30 rate rows/);
+    fireEvent.click(screen.getByTestId("tab-overview"));
+    expect((await screen.findByTestId("kpi-spend")).textContent).toContain("$97.62");
   });
 });
