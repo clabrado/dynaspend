@@ -3,7 +3,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { suggestMappings, type AssistOutcome } from "../data/assist";
 import { formatIssue, validateRateCardText, type CardIssue, type RateCard } from "../data/rateCard";
-import { SOURCE_LABEL, rateSourceOf, type ActiveCard, type EffectiveSettings } from "../data/rateApply";
+import { NO_COMMIT_NOTE, NO_TERM_NOTE, SOURCE_LABEL, rateSourceOf, type ActiveCard, type EffectiveSettings } from "../data/rateApply";
 import { buildPreview, candidateTypes, entitledTypes, matchDeterministic, unmatchedLines, type MapEntry, type PreviewLine } from "../data/rateMatch";
 import { fmtDate, fmtMoney } from "../data/format";
 import { unitOf } from "../data/rates";
@@ -50,11 +50,11 @@ export function RateCardPage({ active, where, effective, seen, appliedBy, onAppl
     const rest = unmatchedLines(r.card, det);
     if (rest.length === 0) { setAssist({ state: "done", note: "Every line matched by name. Assist was not needed." }); return; }
     setAssist({ state: "asking", note: `Asking Dynatrace Assist about ${rest.length} line${rest.length === 1 ? "" : "s"} (names and units only, no prices)…` });
-    const out: AssistOutcome = await suggestMappings(rest, candidates);
+    const out: AssistOutcome = await suggestMappings(rest, candidates, undefined, new Set(det.flatMap((m) => (m.billing_type ? [m.billing_type] : []))));
     if (out.status === "unavailable") { setAssist({ state: "done", note: `${out.reason}. Choose the capability for these lines from the lists below.` }); return; }
     setMapping((cur) => cur.map((m) => out.result.mappings.find((a) => a.rate_capability === m.rate_capability && !m.billing_type) ?? m));
     const rej = out.result.rejected.length;
-    setAssist({ state: "done", note: `Assist suggested ${out.result.mappings.length} of ${rest.length}${rej ? `, ${rej} rejected (not a capability this tenant can emit)` : ""}. Confirm or change each suggestion before you apply.` });
+    setAssist({ state: "done", note: `Assist suggested ${out.result.mappings.length} of ${rest.length}${rej ? `, ${rej} not used (unknown capability, low confidence, or unit, operation, Classic or already-mapped mismatch)` : ""}. Confirm or change each suggestion before you apply.` });
   };
 
   const onFile = (f: File | undefined) => {
@@ -91,16 +91,17 @@ export function RateCardPage({ active, where, effective, seen, appliedBy, onAppl
           <dl className="cb-facts">
             <div><dt>Customer</dt><dd data-testid="card-customer">{info.customer}</dd></div>
             <div><dt>Source</dt><dd>{info.source}</dd></div>
-            <div><dt>Term</dt><dd>{fmtDate(info.termStart)} to {fmtDate(info.termEnd)}</dd></div>
-            <div><dt>Minimum annual commitment</dt><dd>{fmtMoney(info.mac, info.currency)}<small>{info.currency}, contract year {info.yearStart} to {info.yearEnd}</small></dd></div>
+            <div><dt>Term</dt><dd>{info.noTerm ? "Not on the card" : `${fmtDate(info.termStart ?? "")} to ${fmtDate(info.termEnd ?? "")}`}{info.noTerm && <small>calendar year {info.yearStart} to {info.yearEnd}</small>}</dd></div>
+            <div><dt>Minimum annual commitment</dt><dd>{info.noCommit ? "Not on the card" : fmtMoney(info.mac, info.currency)}<small>{info.noCommit ? `commit from Settings: ${fmtMoney(effective?.commitAmount ?? 0, info.currency)}, ` : ""}{info.currency}, contract year {info.yearStart} to {info.yearEnd}</small></dd></div>
             <div><dt>Applied</dt><dd>{info.appliedAt ? fmtDate(info.appliedAt) : "unknown"}<small>by {info.appliedBy}, through the {info.via === "skill" ? "skill" : "app"}</small></dd></div>
             <div><dt>Lines</dt><dd>{info.contractTypes.length} priced<small>{Object.entries(counts).map(([k, v]) => `${v} ${METHOD_LABEL[k]?.toLowerCase() ?? k}`).join(", ")}</small></dd></div>
           </dl>
+          {(info.noTerm || info.noCommit) && <p className="cb-warn" role="status" data-testid="card-null-notes">{info.noTerm ? `${NO_TERM_NOTE} ` : ""}{info.noCommit ? NO_COMMIT_NOTE : ""}</p>}
           {active.card.sources && active.card.sources.length > 0 && (
             <ul className="cb-muted cb-note cb-sources" data-testid="card-sources">{active.card.sources.map((s) => <li key={s.file}>{s.file}{s.order_type || s.order ? ` (${[s.order_type, s.order ? `order ${s.order}` : ""].filter(Boolean).join(", ")})` : ""}{s.rate_rows !== undefined ? `, ${s.rate_rows} rate rows` : ""}</li>)}</ul>
           )}
           {active.card.pricing_note && <p className="cb-muted cb-note" data-testid="pricing-note">{active.card.pricing_note}</p>}
-          <p className="cb-muted cb-note">While this card is active, the commit, term and currency come from the card, and the commit forecast uses its minimum annual commitment for the current contract year. The commit fields in Settings apply again when you remove the card.</p>
+          <p className="cb-muted cb-note">While this card is active, its rates and currency are used{info.noCommit ? "" : ", with its commit"}{info.noTerm ? "" : " and term"}; the commit fields in Settings apply again when you remove the card.</p>
           {info.currencyNote && <p className="cb-warn" role="status">{info.currencyNote}</p>}
           {info.entitledTypes.length > 0 && (
             <div data-testid="entitled-list"><h3>Entitled, rate not in order form</h3>

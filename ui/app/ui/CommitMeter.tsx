@@ -2,7 +2,7 @@
 // today marker. The status word and run rate sit beside it.
 import React from "react";
 import type { Forecast } from "../data/forecast";
-import { priceBasis, type EffectiveSettings } from "../data/rateApply";
+import { NO_COMMIT_NOTE, NO_TERM_NOTE, priceBasis, type EffectiveSettings } from "../data/rateApply";
 import { fmtDate, fmtMoney, fmtPct } from "../data/format";
 
 export interface MeterGeometry {
@@ -40,10 +40,10 @@ export function CommitMeter({ forecast, settings, loading, onSettings }: { forec
     <section className="cb-meter" aria-label="Commit meter" data-testid="meter" data-status={status ?? "unknown"}>
       <div className="cb-meter-head">
         <h2>Commit meter</h2>
-        {settings.rateInfo && <span className="cb-tag" data-testid="meter-card-tag" title="Commit and term come from the active rate card, not from Settings.">Commit from rate card</span>}
+        {settings.rateInfo && <span className="cb-tag" data-testid="meter-card-tag" title={settings.rateInfo.noCommit ? "The card states no commit: the commit comes from Settings." : "Commit and term come from the active rate card, not from Settings."}>{settings.rateInfo.noCommit ? "Commit from Settings" : "Commit from rate card"}</span>}
         {settings.example && <button type="button" className="cb-tag cb-tag-example" onClick={onSettings} data-testid="example-tag">EXAMPLE commit. Edit in Settings.</button>}
-        <span className="cb-muted">{settings.rateInfo ? `Contract year ${settings.termStart} to ${settings.termEnd} (term ${settings.rateInfo.termStart} to ${settings.rateInfo.termEnd}), from the rate card. Amounts are the ${priceBasis(settings)} in ${cur}.` : `Term ${settings.termStart} to ${settings.termEnd}. Amounts are the ${priceBasis(settings)} in ${cur}.`}</span>
-      </div>
+        <span className="cb-muted">{settings.rateInfo ? `Contract year ${settings.termStart} to ${settings.termEnd}${settings.rateInfo.noTerm ? " (calendar year)" : ` (term ${settings.rateInfo.termStart} to ${settings.rateInfo.termEnd})`}, from the rate card. Amounts are the ${priceBasis(settings)} in ${cur}.` : `Term ${settings.termStart} to ${settings.termEnd}. Amounts are the ${priceBasis(settings)} in ${cur}.`}</span>
+</div>
       <div className="cb-meter-body">
         <div className={`cb-status cb-${tone}`} data-testid="status">
           <strong>{status ? STATUS_WORD[status] : "No forecast"}</strong>
@@ -62,6 +62,9 @@ export function CommitMeter({ forecast, settings, loading, onSettings }: { forec
           <div><dt>Commit runs out</dt><dd>{forecast.alreadyExhausted ? "Already spent" : forecast.exhaustedOn ? fmtDate(forecast.exhaustedOn) : "Not inside the term"}<small>{Math.round(forecast.daysLeft)} days left in term</small></dd></div>
         </dl>
       </div>
+      {settings.rateInfo && (settings.rateInfo.noTerm || settings.rateInfo.noCommit) && (
+        <p className="cb-muted cb-note" data-testid="meter-card-notes">{settings.rateInfo.noTerm ? `${NO_TERM_NOTE} ` : ""}{settings.rateInfo.noCommit ? NO_COMMIT_NOTE : ""}</p>
+      )}
       {(forecast.unmeasuredDays >= 1 || forecast.prior > 0) && (
         <p className="cb-muted cb-note" data-testid="unmeasured">
           {forecast.unmeasuredDays >= 1 ? `Billing data starts ${Math.round(forecast.unmeasuredDays)} days after the term start; spend before it is not measured. ` : ""}

@@ -1,13 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DynaSpend customer rate card",
-  "description": "Structure only. Accepts the order form shape and the dps-rate-card skill output (extra fields salesforce_account_id, generated, sources[], dynaspend{}, rates[].source_file; entitled_without_rate_in_order_form as an array of names). The validator (ui/app/data/rateCard.ts) also checks: source or sources present, price_per_unit equals price_per_block / unit_quantity within 0.5 percent (zero allowed), contract_term.start before end, real calendar dates, no duplicate capabilities. Unknown fields are warnings.",
+  "description": "Structure only. Accepts the order form shape and the dps-rate-card skill output (extra fields salesforce_account_id, generated, sources[], dynaspend{}, rates[].source_file; entitled_without_rate_in_order_form as an array of names). The validator (ui/app/data/rateCard.ts) also checks: source or sources present, price_per_unit equals price_per_block / unit_quantity within 0.5 percent (zero allowed), contract_term start before end (both bounds given, or neither: null or missing = no term, the app then uses the calendar year; exactly one bound is an error), real calendar dates, no duplicate capabilities. Unknown fields are warnings.",
   "type": "object",
   "required": [
     "customer",
     "currency",
-    "contract_term",
-    "minimum_annual_commitment",
     "rates"
   ],
   "properties": {
@@ -24,18 +22,24 @@
       "pattern": "^[A-Z]{3}$"
     },
     "contract_term": {
-      "type": "object",
-      "required": [
-        "start",
-        "end"
+      "type": [
+        "object",
+        "null"
       ],
+      "description": "null, missing, or {start:null,end:null} means no term. Give both bounds or neither.",
       "properties": {
         "start": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         },
         "end": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         }
       }
@@ -56,7 +60,6 @@
       "items": {
         "type": "object",
         "required": [
-          "category",
           "capability",
           "unit_quantity",
           "unit_of_measure",
@@ -65,8 +68,10 @@
         ],
         "properties": {
           "category": {
-            "type": "string",
-            "minLength": 1
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "capability": {
             "type": "string",

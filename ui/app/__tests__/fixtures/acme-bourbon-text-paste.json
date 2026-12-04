@@ -1,0 +1,332 @@
+{
+  "customer": "Acme Bourbon",
+  "salesforce_account_id": null,
+  "generated": "2026-12-04",
+  "origin": "file",
+  "currency": "USD",
+  "contract_term": {
+    "start": null,
+    "end": null
+  },
+  "minimum_annual_commitment": null,
+  "pricing_note": "Contracted unit prices from the Order Form 'Product Rate Card' appendix; they include all discounts. On-demand usage is billed at the same rates.",
+  "sources": [
+    {
+      "file": "acme-paste.txt",
+      "rate_rows": 30
+    }
+  ],
+  "rates": [
+    {
+      "category": null,
+      "capability": "Full-Stack Monitoring - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "memory-gibibyte-hours",
+      "price_per_block": 876.16,
+      "price_per_unit": 0.0087616,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Infrastructure Monitoring - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "host-hours",
+      "price_per_block": 2497.97,
+      "price_per_unit": 0.0249797,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Foundation & Discovery - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "host-hours",
+      "price_per_block": 863.74,
+      "price_per_unit": 0.0086374,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Mainframe Monitoring - SaaS",
+      "unit_quantity": 10000,
+      "unit_of_measure": "MSU-hours",
+      "price_per_block": 898.68,
+      "price_per_unit": 0.089868,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Kubernetes Platform Monitoring - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "pod-hours",
+      "price_per_block": 127.12,
+      "price_per_unit": 0.0012712,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Runtime Vulnerability Analytics - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "memory-gibibyte-hours",
+      "price_per_block": 206.14,
+      "price_per_unit": 0.0020614,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Runtime Application Protection - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "memory-gibibyte-hours",
+      "price_per_block": 197.16,
+      "price_per_unit": 0.0019716,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Real User Monitoring with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "sessions",
+      "price_per_block": 222.95,
+      "price_per_unit": 0.0022295,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Real User Monitoring with Session Replay & Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "session replay captures",
+      "price_per_block": 439.32,
+      "price_per_unit": 0.0043932,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Real User Monitoring Property with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "property-sessions",
+      "price_per_block": 8.79,
+      "price_per_unit": 8.79e-05,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Browser Monitor or Clickpath with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "synthetic actions",
+      "price_per_block": 444.73,
+      "price_per_unit": 0.0044473,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "HTTP Monitor with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "synthetic requests",
+      "price_per_block": 107.33,
+      "price_per_unit": 0.0010733,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Third-Party Synthetic API Ingestion with Insights - SaaS",
+      "unit_quantity": 100000,
+      "unit_of_measure": "third-party synthetic results",
+      "price_per_block": 108.96,
+      "price_per_unit": 0.0010896,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Metrics - Ingest & Process - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "metric data points",
+      "price_per_block": 93.67,
+      "price_per_unit": 9.367e-07,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Metrics - Retain - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibyte-days",
+      "price_per_block": 599.09,
+      "price_per_unit": 0.00059909,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Metrics - Query - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibytes-scanned",
+      "price_per_block": 0.0,
+      "price_per_unit": 0.0,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Log Management & Analytics - Ingest & Process - SaaS",
+      "unit_quantity": 10000,
+      "unit_of_measure": "gibibytes",
+      "price_per_block": 1692.19,
+      "price_per_unit": 0.169219,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Log Management & Analytics - Retain - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibyte-days",
+      "price_per_block": 643.27,
+      "price_per_unit": 0.00064327,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Log Management & Analytics - Query - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibytes-scanned",
+      "price_per_block": 2969.03,
+      "price_per_unit": 0.00296903,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Log Management & Analytics - Retain with Included Queries - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibyte-days",
+      "price_per_block": 16562.37,
+      "price_per_unit": 0.01656237,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Events - Ingest & Process - SaaS",
+      "unit_quantity": 10000,
+      "unit_of_measure": "gibibytes",
+      "price_per_block": 1711.71,
+      "price_per_unit": 0.171171,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Events - Retain - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibyte-days",
+      "price_per_block": 467.92,
+      "price_per_unit": 0.00046792,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Events - Query - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "gibibytes-scanned",
+      "price_per_block": 2714.86,
+      "price_per_unit": 0.00271486,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Automation Workflow - SaaS",
+      "unit_quantity": 10000,
+      "unit_of_measure": "workflow-hours",
+      "price_per_block": 272.91,
+      "price_per_unit": 0.027291,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "AppEngine Functions - Small - SaaS",
+      "unit_quantity": 1000000,
+      "unit_of_measure": "invocations",
+      "price_per_block": 920.39,
+      "price_per_unit": 0.00092039,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Custom Metrics Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "metric data points",
+      "price_per_block": 122.2,
+      "price_per_unit": 1.222e-06,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Log Monitoring Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "log records",
+      "price_per_block": 90.38,
+      "price_per_unit": 9.038e-07,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Custom Traces Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "spans",
+      "price_per_block": 115.01,
+      "price_per_unit": 1.1501e-06,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Custom Events Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "custom events",
+      "price_per_block": 148.63,
+      "price_per_unit": 1.4863e-06,
+      "source_file": "acme-paste.txt"
+    },
+    {
+      "category": null,
+      "capability": "Serverless Functions Classic - SaaS",
+      "unit_quantity": 100000000,
+      "unit_of_measure": "invocations",
+      "price_per_block": 259.47,
+      "price_per_unit": 2.5947e-06,
+      "source_file": "acme-paste.txt"
+    }
+  ],
+  "entitled_without_rate_in_order_form": [],
+  "dynaspend": {
+    "commitAmount": null,
+    "currency": "USD",
+    "termStart": null,
+    "termEnd": null,
+    "rates": {
+      "Full-Stack Monitoring": 0.0087616,
+      "Infrastructure Monitoring": 0.0249797,
+      "Foundation & Discovery": 0.0086374,
+      "Mainframe Monitoring": 0.089868,
+      "Kubernetes Platform Monitoring": 0.0012712,
+      "Runtime Vulnerability Analytics": 0.0020614,
+      "Runtime Application Protection": 0.0019716,
+      "Real User Monitoring": 0.0022295,
+      "Real User Monitoring with Session Replay": 0.0043932,
+      "Real User Monitoring Property": 8.79e-05,
+      "Browser Monitor or Clickpath": 0.0044473,
+      "HTTP Monitor": 0.0010733,
+      "Third-Party Synthetic API Ingestion": 0.0010896,
+      "Metrics - Ingest & Process": 9.367e-07,
+      "Metrics - Retain": 0.00059909,
+      "Metrics - Query": 0.0,
+      "Log Management & Analytics - Ingest & Process": 0.169219,
+      "Log Management & Analytics - Retain": 0.00064327,
+      "Log Management & Analytics - Query": 0.00296903,
+      "Log Management & Analytics - Retain with Included Queries": 0.01656237,
+      "Events - Ingest & Process": 0.171171,
+      "Events - Retain": 0.00046792,
+      "Events - Query": 0.00271486,
+      "Automation Workflow": 0.027291,
+      "AppEngine Functions - Small": 0.00092039,
+      "Custom Metrics Classic": 1.222e-06,
+      "Log Monitoring Classic": 9.038e-07,
+      "Custom Traces Classic": 1.1501e-06,
+      "Custom Events Classic": 1.4863e-06,
+      "Serverless Functions Classic": 2.5947e-06
+    },
+    "example": false,
+    "setupDone": true
+  }
+}

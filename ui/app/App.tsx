@@ -175,7 +175,7 @@ export function App() {
           <span className="cb-dt"><BrandLogo height={18} /></span>
         </div>
         <nav className="cb-tabs" role="tablist" aria-label="Pages">
-          {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : undefined} onClick={() => { select(null); setGroup(null); setTab(t.id); }} data-testid={`tab-${t.id}`}>{t.label}</button>)}
+          {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : undefined} onClick={(e) => { select(null); setGroup(null); setTab(t.id); e.currentTarget.scrollIntoView?.({ inline: "nearest", block: "nearest" }); }} data-testid={`tab-${t.id}`}>{t.label}</button>)}
         </nav>
         <div className="cb-header-tools">
           <button type="button" className="cb-btn" onClick={refresh} data-testid="refresh">Refresh</button>

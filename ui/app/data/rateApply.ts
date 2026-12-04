@@ -23,8 +23,13 @@ export interface RateInfo {
   customer: string;
   source: string;
   currency: string;
-  termStart: string;
-  termEnd: string;
+  /** The term on the card, or null when the card states none (the forecast then uses the calendar year). */
+  termStart: string | null;
+  termEnd: string | null;
+  /** True when the card has no contract term. */
+  noTerm: boolean;
+  /** True when the card states no minimum annual commitment: the commit comes from Settings. */
+  noCommit: boolean;
   /** The contract year the forecast uses. */
   yearStart: string;
   yearEnd: string;
@@ -68,8 +73,9 @@ const addYears = (ymd: string, n: number): string => {
 const addDays = (ymd: string, n: number): string => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** The contract year (start inclusive, end inclusive) that holds `now`, clamped to the contract term. */
-export function contractYear(term: { start: string; end: string }, now: Date): { start: string; end: string } {
+export function contractYear(term: { start: string; end: string } | null, now: Date): { start: string; end: string } {
   const today = now.toISOString().slice(0, 10);
+  if (!term) { const y = today.slice(0, 4); return { start: `${y}-01-01`, end: `${y}-12-31` }; }
   if (today < term.start) return { start: term.start, end: minDate(addDays(addYears(term.start, 1), -1), term.end) };
   if (today > term.end) {
     // After the term: show the last contract year.
@@ -95,7 +101,7 @@ export function applyCard(s: Settings, active: ActiveCard | null, seen: readonly
   const yr = contractYear(active.card.contract_term, now);
   const info: RateInfo = {
     customer: active.card.customer, source: active.card.source, currency: active.card.currency,
-    termStart: active.card.contract_term.start, termEnd: active.card.contract_term.end, yearStart: yr.start, yearEnd: yr.end,
+    termStart: active.card.contract_term?.start ?? null, termEnd: active.card.contract_term?.end ?? null, noTerm: active.card.contract_term === null, noCommit: !(active.card.minimum_annual_commitment > 0), yearStart: yr.start, yearEnd: yr.end,
     mac: active.card.minimum_annual_commitment, appliedAt: active.appliedAt, appliedBy: active.appliedBy, via: active.via,
     contractTypes: Object.keys(prices), entitledTypes: ent,
     currencyNote: active.card.currency === "USD" ? null : `The card is in ${active.card.currency}. Usage with no contract rate falls back to the public list price, which is in USD.`,
@@ -140,3 +146,19 @@ export const PRICEABLE_TYPES = KNOWN_TYPES;
 /** The small tag beside a dollar figure. */
 export const tagLabel = (s: EffectiveSettings): string =>
   s.rateInfo ? "Contract rate" : "List price estimate";
+
+/** Column and label wording for a dollar figure: "Cost" under a contract rate card, "Est. cost" at list price. */
+export const costLabel = (s: EffectiveSettings): string => (s.rateInfo ? "Cost" : "Est. cost");
+
+/** Hover text for the basis tag. Same wording on every page. */
+export const tagTitle = (s: EffectiveSettings): string =>
+  s.rateInfo
+    ? `Contract rates from ${s.rateInfo.customer}, ${s.rateInfo.source}. Usage with no rate on the card is at list price and flagged.`
+    : "Rates are the public Dynatrace list price, not a contract. Edit them in Settings.";
+
+/** Capabilities with spend that the card does not price (list-price fallback, or entitled with no rate). Empty without a card. */
+export const fallbackAmong = (s: EffectiveSettings, capabilities: readonly string[]): string[] =>
+  s.rateInfo ? capabilities.filter((c) => rateSourceOf(s, c) !== "contract") : [];
+
+export const NO_TERM_NOTE = "The rate card has no contract term; the commit forecast uses the calendar year.";
+export const NO_COMMIT_NOTE = "The rate card states no minimum annual commitment; the commit comes from Settings.";

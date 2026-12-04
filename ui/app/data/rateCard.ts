@@ -3,6 +3,7 @@
 // reject the same inputs with the same messages. Errors are addressed like "rates[3].price_per_unit: expected number".
 
 export interface RateLine {
+  /** "" when the card has none (null or missing in the file). */
   category: string;
   capability: string;
   unit_quantity: number;
@@ -22,7 +23,8 @@ export interface RateCard {
   source: string;
   sources?: CardSource[];
   currency: string;
-  contract_term: { start: string; end: string };
+  /** null when the card states no term (dps-rate-card text-paste output): the app then uses the calendar year for the commit forecast. */
+  contract_term: { start: string; end: string } | null;
   minimum_annual_commitment: number;
   pricing_note?: string;
   rates: RateLine[];
@@ -88,30 +90,37 @@ export function validateRateCardValue(raw: unknown): CardResult {
   else if (!/^[A-Z]{3}$/.test(raw.currency)) err("currency", "expected a 3-letter upper-case currency code, for example USD");
   else currency = raw.currency;
 
-  let term = { start: "", end: "" };
-  if (raw.contract_term === undefined) err("contract_term", "required");
-  else if (!isObj(raw.contract_term)) err("contract_term", "expected object with start and end");
+  // contract_term: missing, null, or both bounds null/missing = no term (accepted). Exactly one bound given is an error.
+  let term: { start: string; end: string } | null = null;
+  const t0 = raw.contract_term;
+  if (t0 === undefined || t0 === null) term = null;
+  else if (!isObj(t0)) err("contract_term", "expected object with start and end, or null");
   else {
-    const t = raw.contract_term;
-    let okS = false, okE = false;
-    for (const k of ["start", "end"] as const) {
-      const v = t[k];
-      if (v === undefined) err(`contract_term.${k}`, "required");
-      else if (typeof v !== "string") err(`contract_term.${k}`, "expected string (YYYY-MM-DD)");
-      else if (!isIsoDate(v)) err(`contract_term.${k}`, "expected a real ISO date (YYYY-MM-DD)");
-      else if (k === "start") { okS = true; term.start = v; } else { okE = true; term.end = v; }
+    const given = (["start", "end"] as const).filter((k) => t0[k] !== undefined && t0[k] !== null);
+    if (given.length === 1) err("contract_term", `only ${given[0]} is given: give both start and end, or neither (null)`);
+    else if (given.length === 2) {
+      let okS = false, okE = false;
+      const tt = { start: "", end: "" };
+      for (const k of ["start", "end"] as const) {
+        const v = t0[k];
+        if (typeof v !== "string") err(`contract_term.${k}`, "expected string (YYYY-MM-DD)");
+        else if (!isIsoDate(v)) err(`contract_term.${k}`, "expected a real ISO date (YYYY-MM-DD)");
+        else { tt[k] = v; if (k === "start") okS = true; else okE = true; }
+      }
+      if (okS && okE) {
+        if (Date.parse(tt.start) >= Date.parse(tt.end)) err("contract_term.end", "must be after contract_term.start");
+        else term = tt;
+      }
     }
-    if (okS && okE && Date.parse(term.start) >= Date.parse(term.end)) err("contract_term.end", "must be after contract_term.start");
-    if (!okS || !okE) term = { start: term.start, end: term.end };
   }
 
   let mac = 0;
-  if (raw.minimum_annual_commitment === null) warnings.push({ path: "minimum_annual_commitment", message: "null (the order form states no commit): the commit from Settings is used" });
-  else if (raw.minimum_annual_commitment === undefined) err("minimum_annual_commitment", "required");
+  if (raw.minimum_annual_commitment === null || raw.minimum_annual_commitment === undefined) warnings.push({ path: "minimum_annual_commitment", message: `${raw.minimum_annual_commitment === null ? "null" : "missing"} (the order form states no commit): the commit from Settings is used` });
   else if (!isNum(raw.minimum_annual_commitment)) err("minimum_annual_commitment", "expected number");
   else if (raw.minimum_annual_commitment < 0) err("minimum_annual_commitment", "must be 0 or more");
   else mac = raw.minimum_annual_commitment;
 
+  if (term === null && !errors.some((e) => e.path.startsWith("contract_term"))) warnings.push({ path: "contract_term", message: "no contract term on the card: the commit forecast uses the calendar year" });
   const note = raw.pricing_note === undefined ? undefined : str("pricing_note", raw.pricing_note, false);
 
   const rates: RateLine[] = [];
@@ -125,7 +134,8 @@ export function validateRateCardValue(raw: unknown): CardResult {
       if (!isObj(r)) { err(p, "expected object"); return; }
       for (const k of Object.keys(r)) if (!LINE_KEYS.has(k)) warnings.push({ path: `${p}.${k}`, message: "unknown property, ignored" });
       const before = errors.length;
-      const category = str(`${p}.category`, r.category);
+      let category = "";
+      if (r.category !== undefined && r.category !== null) category = str(`${p}.category`, r.category, false);
       const capability = str(`${p}.capability`, r.capability);
       const unit = str(`${p}.unit_of_measure`, r.unit_of_measure);
       const numField = (k: "unit_quantity" | "price_per_block" | "price_per_unit", positive: boolean): number => {
@@ -179,11 +189,11 @@ export function validateRateCardValue(raw: unknown): CardResult {
     const d = raw.dynaspend;
     if (!isObj(d)) warnings.push({ path: "dynaspend", message: "expected object, ignored" });
     else {
-      const dis = (k: string, a: unknown, b: unknown) => { if (a !== undefined && b !== "" && a !== b) warnings.push({ path: `dynaspend.${k}`, message: `${JSON.stringify(a)} differs from the card (${JSON.stringify(b)}); the card's rates[] are used, this block is ignored` }); };
+      const dis = (k: string, a: unknown, b: unknown) => { if (a !== undefined && a !== null && b !== "" && a !== b) warnings.push({ path: `dynaspend.${k}`, message: `${JSON.stringify(a)} differs from the card (${JSON.stringify(b)}); the card's rates[] are used, this block is ignored` }); };
       dis("commitAmount", d.commitAmount, raw.minimum_annual_commitment);
       dis("currency", d.currency, currency);
-      dis("termStart", d.termStart, term.start);
-      dis("termEnd", d.termEnd, term.end);
+      dis("termStart", d.termStart, term?.start ?? "");
+      dis("termEnd", d.termEnd, term?.end ?? "");
     }
   }
   if (errors.length) return { ok: false, card: null, errors, warnings };

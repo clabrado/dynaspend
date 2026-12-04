@@ -166,7 +166,13 @@ export function buildAssistPrompt(lines: readonly RateLine[], candidates: readon
     "Match each rate card line to the Dynatrace billing capability it prices, if one exists.",
     "Rate card lines to match:", rate, "",
     "Billing capabilities (event.type) this tenant can emit:", bill, "",
-    "Rules: billing_capability must be copied exactly from the list above, or null when no capability fits. Units must describe the same thing. Do not invent names.",
+    "Rules:",
+    "1. billing_capability must be copied exactly from the list above, or null when no capability fits. Do not invent names.",
+    "2. The unit of the card line must describe the same thing as the unit of the billing capability. Different units (log records vs GiB, spans vs GiB, GiB scanned vs data points) mean null.",
+    "3. The operation must match: Ingest & Process, Retain and Query are different. Never map a Query line to an Ingest line, or the reverse.",
+    '4. Lines named "Classic" (Custom Metrics Classic, Log Monitoring Classic, Custom Traces Classic, Custom Events Classic, Serverless Functions Classic) are the older licence model. Never map them to a Grail or DPS capability unless that capability\'s own name really corresponds to the same product.',
+    "5. A billing capability that an earlier line already uses is not available again.",
+    "6. Prefer null over a guess. If your confidence is below 0.6, answer null.",
     'Reply with strict JSON only, no prose: {"mappings":[{"rate_capability":"<line name>","billing_capability":"<name or null>","confidence":<0..1>,"rationale":"<one short sentence>"}]}',
   ].join("\n");
 }
@@ -214,10 +220,61 @@ export function parseAssistResponse(text: string, validTypes: readonly string[],
     if (bc === null || bc === undefined || bc === "") continue;
     if (typeof bc !== "string" || !valid.has(bc)) { out.rejected.push({ rate_capability: rc, reason: `${JSON.stringify(bc)} is not a billing capability this tenant can emit` }); continue; }
     let conf: number | undefined;
-    if (typeof o.confidence === "number" && Number.isFinite(o.confidence)) conf = Math.min(1, Math.max(0, o.confidence));
+    if (typeof o.confidence === "number" && Number.isFinite(o.confidence)) conf = Math.min(1, Math.max(0, o.confidence > 1 && o.confidence <= 100 ? o.confidence / 100 : o.confidence));
     else if (typeof o.confidence === "string") conf = ({ high: 0.9, medium: 0.6, low: 0.3 } as Record<string, number>)[o.confidence.toLowerCase()];
     const rationale = typeof o.rationale === "string" ? o.rationale.slice(0, 240) : undefined;
     out.mappings.push({ rate_capability: rc, billing_type: bc, method: "assist", ...(conf !== undefined ? { confidence: conf } : {}), ...(rationale ? { rationale } : {}) });
   }
   return out;
+}
+
+// ---- Assist guard: the same rules, in code, after the model answers ----------------------------------------------------------------
+
+/** Below this confidence (0..1) a suggestion is dropped. */
+export const ASSIST_MIN_CONFIDENCE = 0.6;
+
+export type OpKind = "ingest" | "query" | "retain";
+/** Ingest & Process, Query or Retain(tion), read from a capability name. null when the name carries none. "Retain with Included Queries" is retain. */
+export function opKind(name: string): OpKind | null {
+  const n = name.toLowerCase();
+  if (/\bretain\b|\bretention\b/.test(n)) return "retain";
+  if (/\bingest\b/.test(n)) return "ingest";
+  if (/\bquery\b|\bqueries\b/.test(n)) return "query";
+  return null;
+}
+
+/**
+ * Why a card line must NOT be priced as `billingType`, or null when nothing speaks against it. Pure.
+ * `taken`: billing types already used by another line. `confidence` (0..1) is checked only when given.
+ */
+export function suspectMapping(line: RateLine, billingType: string, taken: ReadonlySet<string>, confidence?: number): string | null {
+  if (confidence !== undefined && confidence < ASSIST_MIN_CONFIDENCE) return `confidence ${Math.round(confidence * 100)}% is below ${ASSIST_MIN_CONFIDENCE * 100}%`;
+  if (taken.has(billingType)) return "that capability is already mapped by another line";
+  if (/classic/i.test(line.capability) && !/classic/i.test(billingType)) return "a Classic line does not map to a non-Classic capability";
+  const a = opKind(line.capability), b = opKind(billingType);
+  if (a && b && a !== b) return `operation differs (${a} vs ${b})`;
+  const fit = unitFit(line.unit_of_measure, billingType);
+  if (!fit.ok) return fit.note;
+  return null;
+}
+
+export interface GuardResult { kept: MapEntry[]; dropped: { rate_capability: string; billing_type: string; reason: string }[] }
+
+/** Drop every Assist suggestion that breaks a rule. A suggestion with no confidence is dropped (prefer no suggestion to a guess). Pure. */
+export function guardAssistMappings(mappings: readonly MapEntry[], lines: readonly RateLine[], taken: ReadonlySet<string> = new Set()): GuardResult {
+  const byName = new Map(lines.map((l) => [l.capability, l]));
+  const kept: MapEntry[] = [], dropped: GuardResult["dropped"] = [];
+  const used = new Set(taken);
+  // Higher confidence first, so when two lines want one capability the surer one keeps it.
+  const order = [...mappings].sort((x, y) => (y.confidence ?? -1) - (x.confidence ?? -1));
+  const keep = new Set<MapEntry>();
+  for (const m of order) {
+    const line = byName.get(m.rate_capability);
+    if (!m.billing_type || !line) continue;
+    const why = m.confidence === undefined ? "no confidence given" : suspectMapping(line, m.billing_type, used, m.confidence);
+    if (why) dropped.push({ rate_capability: m.rate_capability, billing_type: m.billing_type, reason: why });
+    else { keep.add(m); used.add(m.billing_type); }
+  }
+  for (const m of mappings) if (keep.has(m)) kept.push(m);
+  return { kept, dropped };
 }

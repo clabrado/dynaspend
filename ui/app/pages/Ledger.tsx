@@ -11,7 +11,7 @@ import type { Ctx } from "./types";
 import { SOURCE_LABEL } from "../data/breakdown";
 import { entityDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
-import { rateSourceOf, tagLabel, type EffectiveSettings } from "../data/rateApply";
+import { rateSourceOf, tagLabel, tagTitle, type EffectiveSettings } from "../data/rateApply";
 import { EntityName, ClusterName } from "../ui/EntityName";
 import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
 
@@ -82,7 +82,7 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
     <section className="cb-ledger" aria-label="Chargeback ledger" data-testid="ledger">
       <div className="cb-ledger-head">
         <h2>Chargeback ledger</h2>
-        <span className="cb-tag" title={settings.rateInfo ? `Contract rates from ${settings.rateInfo.customer}, ${settings.rateInfo.source}. Usage with no rate on the card is at list price and flagged.` : "Rates are the public Dynatrace list price, not a contract. Edit them in Settings."}>{tagLabel(settings)}</span>
+        <span className="cb-tag" title={tagTitle(settings)} data-testid="rate-tag">{tagLabel(settings)}</span>
         <NotebookAction href={notebookLink(ledgerDql, "Chargeback ledger")} />
       </div>
       <div className="cb-ledger-controls">

@@ -14,4 +14,7 @@ export function Kpi({ label, value, note, accent = "green", testId, title, kind,
   );
 }
 
-export const KpiStrip = ({ children, label }: { children: React.ReactNode; label: string }) => <div className="cb-kpis" role="group" aria-label={label}>{children}</div>;
+/** The strip counts its tiles and reflows by that count (3+3, 2+2, 1+2+2) so a row never ends with one orphan tile. */
+export const KpiStrip = ({ children, label }: { children: React.ReactNode; label: string }) => (
+  <div className="cb-kpiwrap"><div className="cb-kpis" role="group" aria-label={label} data-n={React.Children.toArray(children).length}>{children}</div></div>
+);

@@ -6,6 +6,8 @@ import { DrillIn } from "./DrillIn";
 import type { Ctx } from "./types";
 import { EntityName, ClusterName, AppName } from "../ui/EntityName";
 import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
+import { RateTag } from "../ui/RateTag";
+import { costLabel } from "../data/rateApply";
 import { entityDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
 
@@ -26,7 +28,7 @@ export function Entities({ ctx }: { ctx: Ctx }) {
     { key: "kind", label: "Kind", value: (r) => r.kind },
     { key: "name", label: "Entity", value: (r) => r.name },
     { key: "id", label: "Id", value: (r) => r.id },
-    { key: "cost", label: "Est. cost", value: (r) => r.cost },
+    { key: "cost", label: costLabel(settings), value: (r) => r.cost },
     { key: "mix", label: "Capability mix", value: (r) => r.mix },
     { key: "cc", label: "Cost center", value: (r) => r.costcenter },
     { key: "product", label: "Product", value: (r) => r.product },
@@ -35,7 +37,7 @@ export function Entities({ ctx }: { ctx: Ctx }) {
   ];
   const cols: Column<Ent>[] = [
     { key: "name", label: "Entity", sort: (r) => r.name, render: (r) => <><span className="cb-kind">{r.kind === "host" ? "Host" : "App"}</span> {r.kind === "host" ? <EntityName type="HOST" id={r.id} name={r.name} /> : <AppName id={r.id} />}</>, width: "26%" },
-    { key: "cost", label: "Est. cost", sort: (r) => r.cost, align: "right", render: (r) => <strong>{fmtMoney(r.cost, cur)}</strong> },
+    { key: "cost", label: costLabel(settings), sort: (r) => r.cost, align: "right", render: (r) => <strong>{fmtMoney(r.cost, cur)}</strong> },
     { key: "mix", label: "Capability mix", sort: (r) => r.mix, render: (r) => r.mix },
     { key: "cc", label: "Cost center", sort: (r) => r.costcenter, render: (r) => r.costcenter ? <>{r.costcenter}<small className="cb-sub">{r.ccSource}</small></> : "" },
     { key: "product", label: "Product", sort: (r) => r.product, render: (r) => r.product },
@@ -46,7 +48,7 @@ export function Entities({ ctx }: { ctx: Ctx }) {
     <div className="cb-entities-split">
       {ctx.target && <DrillIn ctx={ctx} />}
       <section className="cb-ledger" aria-label="Entities" data-testid="entities">
-        <div className="cb-ledger-head"><h2>Entities</h2><span className="cb-tag">List-price estimate</span>{!ctx.target && <span className="cb-muted">Click a row to open its drill-in</span>}<NotebookAction href={notebookLink(entityDql(ctx.win), "Billed entities")} /></div>
+        <div className="cb-ledger-head"><h2>Entities</h2><RateTag settings={settings} capabilities={[...new Set(view.hostCosts.flatMap((h) => Object.keys(h.byCapability)))]} />{!ctx.target && <span className="cb-muted">Click a row to open its drill-in</span>}<NotebookAction href={notebookLink(entityDql(ctx.win), "Billed entities")} /></div>
         <TableTools title="Entities" periodLabel={ctx.periodLabel} from={ctx.win.from} to={ctx.win.to}
           columns={exportCols} rows={rows} filename={`dynaspend-entities-${ctx.win.from.slice(0, 10)}.csv`} testId="entity-tools">
           {(visible) => <SortableTable caption="Entities billed in this window" rows={visible} columns={cols} rowKey={(r) => `${r.kind}:${r.key}`} initialSort={{ key: "cost", dir: "desc" }}

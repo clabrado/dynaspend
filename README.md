@@ -27,7 +27,7 @@ are on track against your commit. App id `my.dynaspend`. It runs on any tenant: 
   price and is flagged; the minimum annual commitment and contract term drive the commit forecast. Stored per environment as app state,
   never in the bundle. Format: `claude/skills/dynaspend-rate-card/ratecard.schema.json` and `examples/acme-bourbon.json` (synthetic).
   The upload (and the skill) also accept the JSON written by the `dps-rate-card` pull skill directly (`examples/acme-bourbon-dps.json`: `sources[]`, an
-  entitled name array, and an informational `dynaspend` block that is ignored for the math). The `dynaspend-rate-card` Claude skill (`claude/skills/dynaspend-rate-card/`) applies a card programmatically with `dtctl`.
+  entitled name array, and an informational `dynaspend` block that is ignored for the math). A card may have no contract term, no category and no commit (the `dps-rate-card` text-paste output, `examples/acme-bourbon-text-paste.json`): the commit forecast then uses the calendar year and the commit from Settings, and the app says so. Assist suggestions are checked in code (confidence of 60 % or more, matching unit and operation, no Classic-to-Grail, no capability mapped twice). The `dynaspend-rate-card` Claude skill (`claude/skills/dynaspend-rate-card/`) applies a card programmatically with `dtctl`.
 * **Settings**: commit, currency, contract dates, prior spend, status band, per-capability rates (reset to list price).
 * **Intro**: an odometer rolls up the real spend of the period, the "DynaSpend" wordmark assembles, an ALLOCATED stamp lands.
   Original WebAudio sounds (mute toggle, persisted). Skip button, Esc / Enter, and `prefers-reduced-motion` skips it.

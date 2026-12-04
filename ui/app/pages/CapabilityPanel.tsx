@@ -8,7 +8,7 @@ import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
 import { AppName } from "../ui/EntityName";
 import { baseTotalsDql, entityDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
-import { priceBasis, rateSourceOf, SOURCE_LABEL, type RateSource } from "../data/rateApply";
+import { costLabel, priceBasis, rateSourceOf, SOURCE_LABEL, type RateSource } from "../data/rateApply";
 
 export function RateChip({ source }: { source: RateSource }) {
   return <span className={`cb-rate cb-rate-${source}`} title={SOURCE_LABEL[source]} data-testid={`rate-${source}`}>{source === "contract" ? "Contract" : source === "entitled-no-rate" ? "Entitled, no rate" : source === "list-fallback" ? "List price" : "List"}</span>;
@@ -49,12 +49,12 @@ export function QueryAppPanel({ ctx }: { ctx: Ctx }) {
   const cur = settings.currency;
   const qExport: ExportCol<QueryAppRow>[] = [
     { key: "app", label: "Dynatrace app", value: (r) => r.app },
-    { key: "cost", label: "Est. cost", value: (r) => r.cost },
+    { key: "cost", label: costLabel(settings), value: (r) => r.cost },
   ];
   const qcols: Column<QueryAppRow>[] = [
     { key: "app", label: "Dynatrace app", sort: (r) => r.app, render: (r) => <AppName id={r.app} /> },
     { key: "cap", label: "Query capabilities", sort: (r) => Object.keys(r.byCapability).length, render: (r) => Object.keys(r.byCapability).map((c) => c.replace(" - Query", "")).join(", ") || "native units only" },
-    { key: "cost", label: "Est. cost", sort: (r) => r.cost, align: "right", render: (r) => fmtMoney(r.cost, cur) },
+    { key: "cost", label: costLabel(settings), sort: (r) => r.cost, align: "right", render: (r) => fmtMoney(r.cost, cur) },
   ];
   return (
     <section className="cb-caps" aria-label="Spend by Dynatrace app" data-testid="queryapps">

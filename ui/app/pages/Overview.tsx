@@ -13,7 +13,8 @@ import { NotebookAction } from "../ui/TableTools";
 import { baseDailyDql, baseTotalsDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
 import type { Ctx } from "./types";
-import { priceBasis, tagLabel } from "../data/rateApply";
+import { priceBasis } from "../data/rateApply";
+import { RateTag } from "../ui/RateTag";
 
 const STATUS_ACCENT = { Under: "blue", At: "green", Over: "coral" } as const;
 
@@ -53,7 +54,7 @@ export function Overview({ ctx, periodLabel, meter, allow, onOpenGroup }: { ctx:
       <AdminInsights ctx={ctx} changes={ctx.changes} />
       <div className="cb-row2">
         <section className="cb-panel" aria-label="Where the money goes" data-testid="cap-donut">
-          <div className="cb-panel-head"><h2>Where it goes</h2><span className="cb-tag">{tagLabel(settings)}</span><NotebookAction href={notebookLink(baseTotalsDql(win), "Spend by capability")} /></div>
+          <div className="cb-panel-head"><h2>Where it goes</h2><RateTag settings={settings} capabilities={view.capabilities.filter((c) => (c.cost ?? 0) > 0).map((c) => c.capability)} /><NotebookAction href={notebookLink(baseTotalsDql(win), "Spend by capability")} /></div>
           <div className="cb-donutwrap">
             <Donut slices={slices} centre={fmtMoney(view.total, cur, { compact: true })} sub={periodLabel.toLowerCase()} caption={`Spend by capability, ${fmtMoney(view.total, cur)}`} size={190} />
             <ul className="cb-donutleg">

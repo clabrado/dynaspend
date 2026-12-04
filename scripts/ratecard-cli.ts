@@ -7,8 +7,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { validateRateCardText, formatIssue, type RateCard } from "../ui/app/data/rateCard";
-import { buildPreview, candidateTypes, entitledTypes, matchDeterministic, unmatchedLines, type MapEntry } from "../ui/app/data/rateMatch";
-import { applyCard, parseActiveCard, serializeActiveCard, type ActiveCard } from "../ui/app/data/rateApply";
+import { suspectMapping, buildPreview, candidateTypes, entitledTypes, matchDeterministic, unmatchedLines, type MapEntry } from "../ui/app/data/rateMatch";
+import { NO_COMMIT_NOTE, NO_TERM_NOTE, applyCard, parseActiveCard, serializeActiveCard, type ActiveCard } from "../ui/app/data/rateApply";
 import { defaultSettings } from "../ui/app/data/settings";
 import { costOf, defaultRates, nativeUnits, unitOf } from "../ui/app/data/rates";
 import { baseTotalsDql } from "../ui/app/data/dql";
@@ -68,6 +68,8 @@ const mappingFile = (cardPath: string): string => flag("mapping") ?? join(dirnam
 const loadSeen = (cardPath: string): string[] => { try { return (JSON.parse(readFileSync(flag("seen") ?? seenFile(cardPath), "utf8")) as { eventTypes: string[] }).eventTypes; } catch { return []; } };
 const loadMapping = (cardPath: string): MapEntry[] => { try { return (JSON.parse(readFileSync(mappingFile(cardPath), "utf8")) as { mappings: MapEntry[] }).mappings; } catch { return die(`no mapping file at ${mappingFile(cardPath)}. Run: map <card.json>`); } };
 
+const termText = (c: RateCard): string => (c.contract_term ? `term ${c.contract_term.start} to ${c.contract_term.end}` : "no contract term");
+
 function printPreview(card: RateCard, mapping: MapEntry[], seen: string[]): void {
   const p = buildPreview(card, mapping, seen);
   for (const l of p) console.log(`  [${l.status.padEnd(13)}] ${l.capability}  ->  ${l.billingType ?? "(none: list price)"}  (${l.method}; card unit ${l.cardUnit}${l.billingUnit ? `, billing unit ${l.billingUnit}` : ""})  ${l.note}`);
@@ -75,6 +77,14 @@ function printPreview(card: RateCard, mapping: MapEntry[], seen: string[]): void
   console.log(`\n  ${n("applied")} applied, ${n("unmapped")} unmapped, ${n("unit-mismatch")} unit mismatch, ${n("conflict")} conflict, of ${p.length} lines`);
   const ent = entitledTypes(card, candidateTypes(seen));
   console.log(`  entitled without a rate: ${ent.types.length} map to billing types (${ent.types.join(", ") || "none"}); unmatched names: ${ent.unmatched.join(", ") || "none"}`);
+  // The same rules the app enforces on Assist suggestions, applied to every non-exact mapping (agent, assist, manual).
+  const exactTaken = (self: string) => new Set(mapping.filter((m) => m.billing_type && (m.method === "exact" || m.method === "normalized") && m.rate_capability !== self).map((m) => m.billing_type as string));
+  for (const m of mapping) {
+    if (!m.billing_type || m.method === "exact" || m.method === "normalized") continue;
+    const line = card.rates.find((r) => r.capability === m.rate_capability);
+    const why = line ? suspectMapping(line, m.billing_type, exactTaken(m.rate_capability), m.confidence) : null;
+    if (why) console.log(`  SUSPECT: "${m.rate_capability}" -> ${m.billing_type}: ${why}. Prefer no mapping (list price) to a guess.`);
+  }
   const blocking = p.filter((l) => l.status === "conflict" || l.status === "unit-mismatch");
   if (blocking.length) console.log(`  NOTE: ${blocking.length} line(s) will NOT price usage until fixed in mapping.json`);
 }
@@ -93,7 +103,7 @@ function main(): void {
   non-fhv tenants need --context <name> --approved-by-chris (ask Chris first)`);
     return;
   }
-  if (cmd === "validate") { const c = readCard(pos()[0] ?? die("card path required")); console.log(`OK: ${c.customer}, ${c.source}, ${c.rates.length} rates, ${c.entitled_without_rate_in_order_form?.capabilities.length ?? 0} entitled without a rate, term ${c.contract_term.start} to ${c.contract_term.end}`); return; }
+  if (cmd === "validate") { const c = readCard(pos()[0] ?? die("card path required")); console.log(`OK: ${c.customer}, ${c.source}, ${c.rates.length} rates, ${c.entitled_without_rate_in_order_form?.capabilities.length ?? 0} entitled without a rate, ${termText(c)}${c.contract_term ? "" : " (the app uses the calendar year for the commit forecast)"}`); return; }
   const cardPath = pos()[0];
   if (cmd === "map") {
     const c = readCard(cardPath ?? die("card path required"));
@@ -127,7 +137,7 @@ function main(): void {
     const c = readCard(cardPath ?? die("card path required"));
     const seen = loadSeen(cardPath);
     const mapping = loadMapping(cardPath);
-    console.log(`card: ${c.customer}, ${c.source}, ${c.currency}, term ${c.contract_term.start} to ${c.contract_term.end}`);
+    console.log(`card: ${c.customer}, ${c.source}, ${c.currency}, ${termText(c)}${c.contract_term ? "" : ": " + NO_TERM_NOTE}${c.minimum_annual_commitment > 0 ? "" : ". " + NO_COMMIT_NOTE}`);
     printPreview(c, mapping, seen);
     const active: ActiveCard = { version: 1, card: c, mapping, appliedAt: new Date().toISOString(), appliedBy: "dynaspend-rate-card skill", via: "skill" };
     const eff = applyCard(defaultSettings(), active, seen);
@@ -137,7 +147,7 @@ function main(): void {
     else {
       const was = new Map(cur.mapping.map((m) => [m.rate_capability, m.billing_type]));
       const diffs = mapping.filter((m) => was.get(m.rate_capability) !== m.billing_type).length;
-      console.log(`  stored now: ${cur.card.customer}, ${cur.card.source}; ${diffs} line mapping(s) differ; commit ${cur.card.minimum_annual_commitment} -> ${c.minimum_annual_commitment}; term ${cur.card.contract_term.start}..${cur.card.contract_term.end} -> ${c.contract_term.start}..${c.contract_term.end}`);
+      console.log(`  stored now: ${cur.card.customer}, ${cur.card.source}; ${diffs} line mapping(s) differ; commit ${cur.card.minimum_annual_commitment} -> ${c.minimum_annual_commitment}; term ${cur.card.contract_term ? `${cur.card.contract_term.start}..${cur.card.contract_term.end}` : "none"} -> ${c.contract_term ? `${c.contract_term.start}..${c.contract_term.end}` : "none"}`);
     }
     if (cmd === "preview" || !has("apply")) { console.log(cmd === "apply" ? "\ndry run: nothing stored. Add --apply to store." : "\nread only: nothing stored."); return; }
     const bad = buildPreview(c, mapping, seen).filter((l) => l.status === "conflict" || l.status === "unit-mismatch");

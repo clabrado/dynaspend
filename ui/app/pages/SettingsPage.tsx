@@ -31,7 +31,7 @@ export function SettingsPage({ settings, where, onSave, cardActive }: { settings
         {field("bandPct", "At-commit band (± percent)", <input id="f-bandPct" type="number" min="0" max="50" step="any" value={Number.isNaN(draft.bandPct) ? "" : draft.bandPct} onChange={(e) => set("bandPct", num(e.target.value))} />)}
       </div>
       <h3>Rates</h3>
-      <p className="cb-muted">List price (public rate card), not your contract. Edit any rate to match your contract. Rates are in {draft.currency || "your currency"} per capability unit.</p>
+      <p className="cb-muted">{cardActive ? `Your own rates, used when no rate card is active. With the card for ${cardActive} active, its contract rates replace these where a line is mapped; other usage is at list price, flagged.` : "List price (public rate card), not your contract. Edit any rate to match your contract."} Rates are in {draft.currency || "your currency"} per capability unit.</p>
       <div className="cb-actions">
         <button type="button" className="cb-btn" onClick={() => set("rates", defaultRates())} data-testid="reset-rates">Reset rates to list price</button>
       </div>

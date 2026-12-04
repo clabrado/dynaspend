@@ -17,6 +17,7 @@ import { NotebookAction, TableTools, type ExportCol } from "../ui/TableTools";
 import { entityDayDql, entityDql } from "../data/dql";
 import { notebookLink } from "../data/deepLinks";
 import { rateSourceOf, SOURCE_LABEL as SOURCE_LABEL_RATE } from "../data/rateApply";
+import { RateTag } from "../ui/RateTag";
 import { chargebackCsv, chargebackMarkdown, copyText, downloadText, type ChargebackSummary } from "../data/export";
 
 const COPY = {
@@ -120,7 +121,7 @@ function GroupList({ ctx, kind, b, onOpen }: { ctx: Ctx; kind: GroupKind; b: Bre
 
       <div className="cb-row2 is-groups">
         <section className="cb-panel" aria-label={`${copy.Many} share of spend`} data-testid="share-panel">
-          <div className="cb-panel-head"><h2>Share of spend</h2><span className="cb-tag">List-price estimate</span></div>
+          <div className="cb-panel-head"><h2>Share of spend</h2><RateTag settings={ctx.settings} capabilities={ctx.view.capabilities.filter((c) => (c.cost ?? 0) > 0).map((c) => c.capability)} /></div>
           <div className="cb-donutwrap">
             <Donut slices={slices} centre={fmtMoney(b.total, cur, { compact: true })} sub="this period" caption={`${copy.Many} share of ${fmtMoney(b.total, cur)}`} size={200} />
             <ul className="cb-donutleg">
@@ -141,6 +142,7 @@ function GroupList({ ctx, kind, b, onOpen }: { ctx: Ctx; kind: GroupKind; b: Bre
             {(visible) => <SortableTable caption={`${copy.Many} for this period`} rows={visible} columns={cols} rowKey={(r) => r.key} initialSort={{ key: "spend", dir: "desc" }}
               onRowOpen={(r) => { if (r.row) onOpen(r.key); }} testId={`${kind}-table`} emptyText="No billed usage in this window." />}
           </TableTools>
+          <p className="cb-muted cb-note cb-phone-only" data-testid="phone-cols-note">On a narrow screen the table shows name, spend and share. Open a row for its source, daily trend, {copy.Other.toLowerCase()}, hosts and top capability.</p>
           <div className="cb-ledger-total" data-testid="groups-total">
             <span>Named {fmtMoney(b.allocated, cur)}</span><span>Shared platform {fmtMoney(b.shared, cur)}</span><span>Not allow-listed {fmtMoney(b.notAllowlisted, cur)}</span><span>Unassigned {fmtMoney(b.unassigned, cur)}</span>
             <strong data-testid="groups-total-value">Total {fmtMoney(b.total, cur)}</strong>
@@ -259,7 +261,7 @@ function GroupDrill({ ctx, kind, b, row, color, onBack }: { ctx: Ctx; kind: Grou
 
       <div className="cb-gcols">
         <section className="cb-panel" aria-label="Daily trend" data-testid="group-trend">
-          <div className="cb-panel-head"><h2>Daily trend</h2><span className="cb-tag">List-price estimate</span><NotebookAction href={notebookLink(entityDayDql(ctx.win, kind), `Daily trend · ${row.label}`)} /></div>
+          <div className="cb-panel-head"><h2>Daily trend</h2><RateTag settings={ctx.settings} capabilities={Object.entries(row.byCapability).filter(([, v]) => v > 0).map(([c]) => c)} /><NotebookAction href={notebookLink(entityDayDql(ctx.win, kind), `Daily trend · ${row.label}`)} /></div>
           {b.hasDaily ? <TrendBars days={days} currency={cur} color={color} height={120} caption={`Daily estimated spend of ${row.label}, ${b.days[0] ?? ""} to ${b.days[b.days.length - 1] ?? ""}`} /> : <p className="cb-muted">The daily query did not return, so the trend is not measured.</p>}
         </section>
         <section className="cb-panel" aria-label="Capability breakdown" data-testid="group-caps">

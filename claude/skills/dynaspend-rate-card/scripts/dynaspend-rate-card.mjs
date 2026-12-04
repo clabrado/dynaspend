@@ -62,34 +62,38 @@ function validateRateCardValue(raw) {
   else if (typeof raw.currency !== "string") err("currency", "expected string");
   else if (!/^[A-Z]{3}$/.test(raw.currency)) err("currency", "expected a 3-letter upper-case currency code, for example USD");
   else currency = raw.currency;
-  let term = { start: "", end: "" };
-  if (raw.contract_term === void 0) err("contract_term", "required");
-  else if (!isObj(raw.contract_term)) err("contract_term", "expected object with start and end");
+  let term = null;
+  const t0 = raw.contract_term;
+  if (t0 === void 0 || t0 === null) term = null;
+  else if (!isObj(t0)) err("contract_term", "expected object with start and end, or null");
   else {
-    const t = raw.contract_term;
-    let okS = false, okE = false;
-    for (const k of ["start", "end"]) {
-      const v = t[k];
-      if (v === void 0) err(`contract_term.${k}`, "required");
-      else if (typeof v !== "string") err(`contract_term.${k}`, "expected string (YYYY-MM-DD)");
-      else if (!isIsoDate(v)) err(`contract_term.${k}`, "expected a real ISO date (YYYY-MM-DD)");
-      else if (k === "start") {
-        okS = true;
-        term.start = v;
-      } else {
-        okE = true;
-        term.end = v;
+    const given = ["start", "end"].filter((k) => t0[k] !== void 0 && t0[k] !== null);
+    if (given.length === 1) err("contract_term", `only ${given[0]} is given: give both start and end, or neither (null)`);
+    else if (given.length === 2) {
+      let okS = false, okE = false;
+      const tt = { start: "", end: "" };
+      for (const k of ["start", "end"]) {
+        const v = t0[k];
+        if (typeof v !== "string") err(`contract_term.${k}`, "expected string (YYYY-MM-DD)");
+        else if (!isIsoDate(v)) err(`contract_term.${k}`, "expected a real ISO date (YYYY-MM-DD)");
+        else {
+          tt[k] = v;
+          if (k === "start") okS = true;
+          else okE = true;
+        }
+      }
+      if (okS && okE) {
+        if (Date.parse(tt.start) >= Date.parse(tt.end)) err("contract_term.end", "must be after contract_term.start");
+        else term = tt;
       }
     }
-    if (okS && okE && Date.parse(term.start) >= Date.parse(term.end)) err("contract_term.end", "must be after contract_term.start");
-    if (!okS || !okE) term = { start: term.start, end: term.end };
   }
   let mac = 0;
-  if (raw.minimum_annual_commitment === null) warnings.push({ path: "minimum_annual_commitment", message: "null (the order form states no commit): the commit from Settings is used" });
-  else if (raw.minimum_annual_commitment === void 0) err("minimum_annual_commitment", "required");
+  if (raw.minimum_annual_commitment === null || raw.minimum_annual_commitment === void 0) warnings.push({ path: "minimum_annual_commitment", message: `${raw.minimum_annual_commitment === null ? "null" : "missing"} (the order form states no commit): the commit from Settings is used` });
   else if (!isNum(raw.minimum_annual_commitment)) err("minimum_annual_commitment", "expected number");
   else if (raw.minimum_annual_commitment < 0) err("minimum_annual_commitment", "must be 0 or more");
   else mac = raw.minimum_annual_commitment;
+  if (term === null && !errors.some((e2) => e2.path.startsWith("contract_term"))) warnings.push({ path: "contract_term", message: "no contract term on the card: the commit forecast uses the calendar year" });
   const note = raw.pricing_note === void 0 ? void 0 : str("pricing_note", raw.pricing_note, false);
   const rates = [];
   const seen = /* @__PURE__ */ new Map();
@@ -105,7 +109,8 @@ function validateRateCardValue(raw) {
       }
       for (const k of Object.keys(r)) if (!LINE_KEYS.has(k)) warnings.push({ path: `${p}.${k}`, message: "unknown property, ignored" });
       const before = errors.length;
-      const category = str(`${p}.category`, r.category);
+      let category = "";
+      if (r.category !== void 0 && r.category !== null) category = str(`${p}.category`, r.category, false);
       const capability = str(`${p}.capability`, r.capability);
       const unit = str(`${p}.unit_of_measure`, r.unit_of_measure);
       const numField = (k, positive) => {
@@ -167,12 +172,12 @@ function validateRateCardValue(raw) {
     if (!isObj(d)) warnings.push({ path: "dynaspend", message: "expected object, ignored" });
     else {
       const dis = (k, a, b) => {
-        if (a !== void 0 && b !== "" && a !== b) warnings.push({ path: `dynaspend.${k}`, message: `${JSON.stringify(a)} differs from the card (${JSON.stringify(b)}); the card's rates[] are used, this block is ignored` });
+        if (a !== void 0 && a !== null && b !== "" && a !== b) warnings.push({ path: `dynaspend.${k}`, message: `${JSON.stringify(a)} differs from the card (${JSON.stringify(b)}); the card's rates[] are used, this block is ignored` });
       };
       dis("commitAmount", d.commitAmount, raw.minimum_annual_commitment);
       dis("currency", d.currency, currency);
-      dis("termStart", d.termStart, term.start);
-      dis("termEnd", d.termEnd, term.end);
+      dis("termStart", d.termStart, term?.start ?? "");
+      dis("termEnd", d.termEnd, term?.end ?? "");
     }
   }
   if (errors.length) return { ok: false, card: null, errors, warnings };
@@ -390,6 +395,24 @@ function entitledTypes(card, candidates) {
   }
   return { types, unmatched };
 }
+var ASSIST_MIN_CONFIDENCE = 0.6;
+function opKind(name) {
+  const n = name.toLowerCase();
+  if (/\bretain\b|\bretention\b/.test(n)) return "retain";
+  if (/\bingest\b/.test(n)) return "ingest";
+  if (/\bquery\b|\bqueries\b/.test(n)) return "query";
+  return null;
+}
+function suspectMapping(line, billingType, taken, confidence) {
+  if (confidence !== void 0 && confidence < ASSIST_MIN_CONFIDENCE) return `confidence ${Math.round(confidence * 100)}% is below ${ASSIST_MIN_CONFIDENCE * 100}%`;
+  if (taken.has(billingType)) return "that capability is already mapped by another line";
+  if (/classic/i.test(line.capability) && !/classic/i.test(billingType)) return "a Classic line does not map to a non-Classic capability";
+  const a = opKind(line.capability), b = opKind(billingType);
+  if (a && b && a !== b) return `operation differs (${a} vs ${b})`;
+  const fit = unitFit(line.unit_of_measure, billingType);
+  if (!fit.ok) return fit.note;
+  return null;
+}
 
 // ui/app/data/rateApply.ts
 function parseActiveCard(text) {
@@ -419,6 +442,10 @@ var addYears = (ymd2, n) => {
 var addDays = (ymd2, n) => new Date(Date.parse(`${ymd2}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 function contractYear(term, now) {
   const today = now.toISOString().slice(0, 10);
+  if (!term) {
+    const y = today.slice(0, 4);
+    return { start: `${y}-01-01`, end: `${y}-12-31` };
+  }
   if (today < term.start) return { start: term.start, end: minDate(addDays(addYears(term.start, 1), -1), term.end) };
   if (today > term.end) {
     let s = term.start;
@@ -443,8 +470,10 @@ function applyCard(s, active, seen, now = /* @__PURE__ */ new Date()) {
     customer: active.card.customer,
     source: active.card.source,
     currency: active.card.currency,
-    termStart: active.card.contract_term.start,
-    termEnd: active.card.contract_term.end,
+    termStart: active.card.contract_term?.start ?? null,
+    termEnd: active.card.contract_term?.end ?? null,
+    noTerm: active.card.contract_term === null,
+    noCommit: !(active.card.minimum_annual_commitment > 0),
     yearStart: yr.start,
     yearEnd: yr.end,
     mac: active.card.minimum_annual_commitment,
@@ -467,6 +496,8 @@ function applyCard(s, active, seen, now = /* @__PURE__ */ new Date()) {
     rateInfo: info
   };
 }
+var NO_TERM_NOTE = "The rate card has no contract term; the commit forecast uses the calendar year.";
+var NO_COMMIT_NOTE = "The rate card states no minimum annual commitment; the commit comes from Settings.";
 
 // ui/app/data/settings.ts
 var DAY_MS = 864e5;
@@ -603,6 +634,7 @@ var loadMapping = (cardPath) => {
     return die(`no mapping file at ${mappingFile(cardPath)}. Run: map <card.json>`);
   }
 };
+var termText = (c) => c.contract_term ? `term ${c.contract_term.start} to ${c.contract_term.end}` : "no contract term";
 function printPreview(card, mapping, seen) {
   const p = buildPreview(card, mapping, seen);
   for (const l of p) console.log(`  [${l.status.padEnd(13)}] ${l.capability}  ->  ${l.billingType ?? "(none: list price)"}  (${l.method}; card unit ${l.cardUnit}${l.billingUnit ? `, billing unit ${l.billingUnit}` : ""})  ${l.note}`);
@@ -611,6 +643,13 @@ function printPreview(card, mapping, seen) {
   ${n("applied")} applied, ${n("unmapped")} unmapped, ${n("unit-mismatch")} unit mismatch, ${n("conflict")} conflict, of ${p.length} lines`);
   const ent = entitledTypes(card, candidateTypes(seen));
   console.log(`  entitled without a rate: ${ent.types.length} map to billing types (${ent.types.join(", ") || "none"}); unmatched names: ${ent.unmatched.join(", ") || "none"}`);
+  const exactTaken = (self) => new Set(mapping.filter((m) => m.billing_type && (m.method === "exact" || m.method === "normalized") && m.rate_capability !== self).map((m) => m.billing_type));
+  for (const m of mapping) {
+    if (!m.billing_type || m.method === "exact" || m.method === "normalized") continue;
+    const line = card.rates.find((r) => r.capability === m.rate_capability);
+    const why = line ? suspectMapping(line, m.billing_type, exactTaken(m.rate_capability), m.confidence) : null;
+    if (why) console.log(`  SUSPECT: "${m.rate_capability}" -> ${m.billing_type}: ${why}. Prefer no mapping (list price) to a guess.`);
+  }
   const blocking = p.filter((l) => l.status === "conflict" || l.status === "unit-mismatch");
   if (blocking.length) console.log(`  NOTE: ${blocking.length} line(s) will NOT price usage until fixed in mapping.json`);
 }
@@ -629,7 +668,7 @@ function main() {
   }
   if (cmd === "validate") {
     const c = readCard(pos()[0] ?? die("card path required"));
-    console.log(`OK: ${c.customer}, ${c.source}, ${c.rates.length} rates, ${c.entitled_without_rate_in_order_form?.capabilities.length ?? 0} entitled without a rate, term ${c.contract_term.start} to ${c.contract_term.end}`);
+    console.log(`OK: ${c.customer}, ${c.source}, ${c.rates.length} rates, ${c.entitled_without_rate_in_order_form?.capabilities.length ?? 0} entitled without a rate, ${termText(c)}${c.contract_term ? "" : " (the app uses the calendar year for the commit forecast)"}`);
     return;
   }
   const cardPath = pos()[0];
@@ -672,7 +711,7 @@ ${eventTypes.map((t) => `  ${t}  [${unitOf(t).unit}]`).join("\n")}`);
     const c = readCard(cardPath ?? die("card path required"));
     const seen = loadSeen(cardPath);
     const mapping = loadMapping(cardPath);
-    console.log(`card: ${c.customer}, ${c.source}, ${c.currency}, term ${c.contract_term.start} to ${c.contract_term.end}`);
+    console.log(`card: ${c.customer}, ${c.source}, ${c.currency}, ${termText(c)}${c.contract_term ? "" : ": " + NO_TERM_NOTE}${c.minimum_annual_commitment > 0 ? "" : ". " + NO_COMMIT_NOTE}`);
     printPreview(c, mapping, seen);
     const active = { version: 1, card: c, mapping, appliedAt: (/* @__PURE__ */ new Date()).toISOString(), appliedBy: "dynaspend-rate-card skill", via: "skill" };
     const eff = applyCard(defaultSettings(), active, seen);
@@ -683,7 +722,7 @@ ${eventTypes.map((t) => `  ${t}  [${unitOf(t).unit}]`).join("\n")}`);
     else {
       const was = new Map(cur.mapping.map((m) => [m.rate_capability, m.billing_type]));
       const diffs = mapping.filter((m) => was.get(m.rate_capability) !== m.billing_type).length;
-      console.log(`  stored now: ${cur.card.customer}, ${cur.card.source}; ${diffs} line mapping(s) differ; commit ${cur.card.minimum_annual_commitment} -> ${c.minimum_annual_commitment}; term ${cur.card.contract_term.start}..${cur.card.contract_term.end} -> ${c.contract_term.start}..${c.contract_term.end}`);
+      console.log(`  stored now: ${cur.card.customer}, ${cur.card.source}; ${diffs} line mapping(s) differ; commit ${cur.card.minimum_annual_commitment} -> ${c.minimum_annual_commitment}; term ${cur.card.contract_term ? `${cur.card.contract_term.start}..${cur.card.contract_term.end}` : "none"} -> ${c.contract_term ? `${c.contract_term.start}..${c.contract_term.end}` : "none"}`);
     }
     if (cmd === "preview" || !has("apply")) {
       console.log(cmd === "apply" ? "\ndry run: nothing stored. Add --apply to store." : "\nread only: nothing stored.");

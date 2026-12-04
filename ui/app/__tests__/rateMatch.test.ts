@@ -96,7 +96,8 @@ describe("Assist reply parser", () => {
     expect(r.rejected.map((x) => x.reason)).toEqual([expect.stringMatching(/not a billing capability/), expect.stringMatching(/not one of the lines/), expect.stringMatching(/answered twice/)]);
   });
   it("clamps confidence and tolerates junk", () => {
-    expect(parseAssistResponse(JSON.stringify({ mappings: [{ rate_capability: "Other - SaaS", billing_capability: "Events - Retain", confidence: 7 }] }), valid, lines).mappings[0].confidence).toBe(1);
+    expect(parseAssistResponse(JSON.stringify({ mappings: [{ rate_capability: "Other - SaaS", billing_capability: "Events - Retain", confidence: 150 }] }), valid, lines).mappings[0].confidence).toBe(1);
+    expect(parseAssistResponse(JSON.stringify({ mappings: [{ rate_capability: "Other - SaaS", billing_capability: "Events - Retain", confidence: 85 }] }), valid, lines).mappings[0].confidence).toBeCloseTo(0.85, 6);
   });
   it("an empty, prose-only or broken reply is an error, never a mapping", () => {
     for (const t of ["", "I cannot help with that.", "{\"mappings\": [", "{\"foo\":1}"]) {

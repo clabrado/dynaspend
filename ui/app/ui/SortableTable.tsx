@@ -3,7 +3,7 @@
 //  - Headers are real buttons (click, Enter, Space) and carry aria-sort.
 //  - Empty values sort last in both directions, so a missing value never hides at the top.
 //  - Rows that open something are keyboard-focusable (Enter or Space) and keep a visible selected state.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 export type SortValue = number | string | null | undefined;
 export type SortDir = "asc" | "desc";
@@ -65,12 +65,39 @@ export interface SortableTableProps<T> {
   emptyText?: string;
 }
 
+/** Tracks whether a scroll box scrolls sideways and where it is, so the shell can show an edge cue. Cheap: one observer, one passive listener. */
+function useScrollCue(deps: unknown): { ref: React.RefObject<HTMLDivElement>; cls: string } {
+  const ref = useRef<HTMLDivElement>(null);
+  const [st, setSt] = useState({ scrollable: false, start: true, end: true });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const read = () => {
+      const scrollable = el.scrollWidth > el.clientWidth + 1;
+      setSt((o) => {
+        const n = { scrollable, start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 };
+        return o.scrollable === n.scrollable && o.start === n.start && o.end === n.end ? o : n;
+      });
+    };
+    read();
+    el.addEventListener("scroll", read, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
+    ro?.observe(el);
+    const tbl = el.firstElementChild;
+    if (tbl) ro?.observe(tbl);
+    return () => { el.removeEventListener("scroll", read); ro?.disconnect(); };
+  }, [deps]);
+  return { ref, cls: `${st.scrollable ? " is-scrollable" : ""}${st.scrollable && !st.start ? " is-scrolled" : ""}${st.scrollable && !st.end ? " has-more" : ""}` };
+}
+
 export function SortableTable<T>({ rows, columns, rowKey, initialSort, onRowOpen, selectedKey, caption, testId, max, emptyText }: SortableTableProps<T>) {
   const [sort, setSort] = useState<SortState>(initialSort ?? { key: columns[0]?.key ?? "", dir: "asc" });
   const sorted = useMemo(() => sortRows(rows, columns.find((c) => c.key === sort.key), sort.dir), [rows, columns, sort]);
   const shown = max ? sorted.slice(0, max) : sorted;
+  const cue = useScrollCue(`${columns.length}:${shown.length}`);
   return (
-    <div className="kit-table-wrap" data-testid={testId}>
+    <div className={`kit-table-shell${cue.cls}`}>
+    <div className="kit-table-wrap" data-testid={testId} ref={cue.ref} tabIndex={cue.cls.includes("is-scrollable") ? 0 : undefined} role="region" aria-label={`${caption}${cue.cls.includes("is-scrollable") ? ", scrolls sideways" : ""}`}>
       <table className="kit-table">
         <caption className="kit-visually-hidden">{caption}</caption>
         <colgroup>{columns.map((c) => <col key={c.key} style={c.width ? { width: c.width } : undefined} />)}</colgroup>
@@ -108,6 +135,8 @@ export function SortableTable<T>({ rows, columns, rowKey, initialSort, onRowOpen
         </tbody>
       </table>
       {max && sorted.length > max ? <p className="kit-more">Showing the first {max} of {sorted.length} rows by the current sort.</p> : null}
+    </div>
+    {cue.cls.includes("is-scrollable") && <p className="kit-scrollhint" aria-hidden="true">Scroll sideways for more columns</p>}
     </div>
   );
 }
